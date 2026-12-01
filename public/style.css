@@ -465,3 +465,14 @@ button.big,.btn.big{min-height:50px;font-size:17px;text-align:center;text-decora
 .icard{padding-bottom:26px}
 .icard.dim{opacity:.4}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* class symbols */
+.cicon{display:inline-block;vertical-align:-2px;flex:none}
+.chip .cicon{margin-right:3px}
+.figure .base{display:flex;align-items:center;justify-content:center;gap:4px}
+.figure .base-icon{display:inline-grid;place-items:center;width:calc(var(--w)*.12);height:calc(var(--w)*.12);border-radius:50%;background:rgba(0,0,0,.28);color:#fff;flex:none}
+.figure .base-icon .cicon{width:72%;height:72%}
+.standing.duo .figure .base-icon{width:calc(var(--w)*.09);height:calc(var(--w)*.09)}
+.figure .fig-class .cicon{margin-right:2px;vertical-align:-1px}
+.classpick b .cicon{vertical-align:-3px}
+.fchip .cicon{vertical-align:-2px}

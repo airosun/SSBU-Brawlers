@@ -17,7 +17,7 @@ const seenOccupant = new Map();
 const F = id => D.fighters.find(f => f.id === id);
 const S = id => D.stages.find(s => s.id === id);
 const I = id => D.items.find(i => i.id === id);
-const chip = cls => `<span class="chip" style="background:var(--${cls})">${cls}</span>`;
+const chip = cls => `<span class="chip" style="background:var(--${cls})">${classIcon(cls, 13)}${cls}</span>`;
 const send = a => socket.emit('action', a);
 const isMe = p => game && p === game.you;
 const who = p => (isMe(p) ? 'You' : esc(game.players[p].name));
@@ -80,7 +80,7 @@ function showClassPicker(itemId) {
     const iWin = st.effect === 'reverseAdvantage' ? wheel[oppClass] === c : wheel[c] === oppClass;
     const theyWin = st.effect === 'reverseAdvantage' ? wheel[c] === oppClass : wheel[oppClass] === c;
     const advTxt = adv && iWin ? `<span class="pos">+${adv} class advantage</span>` : adv && theyWin ? `<span class="neg">they get +${adv}</span>` : '<span class="muted">even matchup</span>';
-    return `<button class="classpick" data-class="${c}" style="--fc:var(--${c})"><b>${c}${c === battleClass(you) ? ' (now)' : ''}</b>
+    return `<button class="classpick" data-class="${c}" style="--fc:var(--${c})"><b>${classIcon(c, 16)} ${c}${c === battleClass(you) ? ' (now)' : ''}</b>
       <span>Stage bonus <b class="${bonus > 0 ? 'pos' : bonus < 0 ? 'neg' : ''}">${bonus > 0 ? '+' : ''}${bonus}</b></span><span>${advTxt}</span></button>`;
   };
   const m = document.getElementById('modal');
@@ -174,7 +174,7 @@ function figure(id, side, clsOverride) {
   const f = F(id);
   const cls = clsOverride || f.class;
   return `<div class="figure ${side} ${clsOverride && clsOverride !== f.class ? 'changed' : ''}" data-hasimg style="--cls:var(--${cls})" title="${clsOverride && clsOverride !== f.class ? `${esc(f.class)} → ${esc(cls)} for this battle` : ''}">${imgTag('fighters', id, 'fig-img')}<div class="fig-fallback">${esc(f.name)}</div>
-    <div class="base"><span class="plate"><b>${esc(f.name)}</b> ${f.power}</span></div><span class="fig-class">${cls}</span></div>`;
+    <div class="base"><span class="base-icon">${classIcon(cls, 24)}</span><span class="plate"><b>${esc(f.name)}</b> ${f.power}</span></div><span class="fig-class">${classIcon(cls, 11)}${cls}</span></div>`;
 }
 function wheelSvg() {
   const order = []; let c = Object.keys(D.settings.classWheel)[0];
@@ -186,7 +186,9 @@ function wheelSvg() {
     const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
     return `<line x1="${p.x + ux * 42}" y1="${p.y + uy * 42}" x2="${q.x - ux * 46}" y2="${q.y - uy * 46}" stroke="#d9b0b6" stroke-width="3" marker-end="url(#wa)"/>`;
   }).join('');
-  const nodes = pos.map(p => `<g><circle cx="${p.x}" cy="${p.y}" r="38" fill="var(--${p.cl})"/><text x="${p.x}" y="${p.y + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${p.cl}</text></g>`).join('');
+  const nodes = pos.map(p => `<g><circle cx="${p.x}" cy="${p.y}" r="40" fill="var(--${p.cl})"/>
+    <svg x="${p.x - 14}" y="${p.y - 28}" width="28" height="28" viewBox="0 0 24 24" fill="#fff">${CLASS_ICONS[p.cl]}</svg>
+    <text x="${p.x}" y="${p.y + 20}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">${p.cl}</text></g>`).join('');
   return `<svg viewBox="0 0 340 320" width="100%" style="max-width:380px" role="img" aria-label="Class wheel: each class beats the next one clockwise">
     <defs><marker id="wa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9b0b6"/></marker></defs>
     ${arrows}${nodes}<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" fill="#d9b0b6">arrow points to</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="13" fill="#d9b0b6">the class it beats</text></svg>`;
@@ -382,7 +384,7 @@ function renderLoadout() {
   </div>`;
 
   const classChips = (key, extra = []) => `<div class="chips" role="group" aria-label="Filter by class boost">${[['all', 'All'], ...extra, ...CLASS_ORDER.map(c => [c, c])].map(([v, l]) =>
-    `<button class="fchip ${ui[key] === v ? 'on' : ''}" data-filter="${key}" data-val="${v}" ${CLASS_ORDER.includes(v) ? `style="--fc:var(--${v})"` : ''}>${l}</button>`).join('')}</div>`;
+    `<button class="fchip ${ui[key] === v ? 'on' : ''}" data-filter="${key}" data-val="${v}" ${CLASS_ORDER.includes(v) ? `style="--fc:var(--${v})"` : ''}>${CLASS_ORDER.includes(v) ? classIcon(v, 14) + ' ' : ''}${l}</button>`).join('')}</div>`;
 
   let body = '';
   if (step === 1) {

@@ -141,10 +141,11 @@
     <div class="scroll"><table class="ref" id="itemTable"></table></div>
   </div>
 </main>
+<script src="/class-icons.js"></script>
 <script>
 {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const chip = c => `<span class="chip" style="background:var(--${c})">${c}</span>`;
+  const chip = c => `<span class="chip" style="background:var(--${c})">${classIcon(c, 13)}${c}</span>`;
   fetch('/api/data').then(r => r.json()).then(D => {
     document.getElementById('budget').textContent = D.settings.powerBudget;
     document.getElementById('ibudget').textContent = D.settings.itemBudget;
