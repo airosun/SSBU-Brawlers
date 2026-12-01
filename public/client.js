@@ -43,6 +43,41 @@ function nextFx() {
 }
 function clearFx() { fxQueue.length = 0; clearTimeout(nextFx.t); fxBusy = false; $fx.hidden = true; $fx.innerHTML = ''; }
 
+// Original abstract card art, generated from the stage name (no official artwork).
+function hash(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function cardArt(st) {
+  const h = hash(st.id), hue = h % 360, hue2 = (hue + 40 + (h >> 8) % 80) % 360, kind = (h >> 4) % 4;
+  const shapes = [];
+  for (let i = 0; i < 7; i++) {
+    const r = ((h >> (i * 3)) % 40) + 14, x = ((h >> (i * 2)) % 100), y = ((h >> (i * 5)) % 100);
+    if (kind === 0) shapes.push(`<circle cx="${x}" cy="${y}" r="${r}" fill="hsla(${(hue2 + i * 18) % 360},80%,60%,.22)"/>`);
+    else if (kind === 1) shapes.push(`<rect x="${x - r / 2}" y="${y - r / 2}" width="${r}" height="${r}" transform="rotate(${i * 23} ${x} ${y})" fill="hsla(${(hue2 + i * 18) % 360},80%,62%,.22)"/>`);
+    else if (kind === 2) shapes.push(`<path d="M${x} ${y - r}L${x + r} ${y + r}L${x - r} ${y + r}Z" fill="hsla(${(hue2 + i * 18) % 360},80%,60%,.22)"/>`);
+    else shapes.push(`<circle cx="50" cy="60" r="${10 + i * 9}" fill="none" stroke="hsla(${(hue2 + i * 12) % 360},85%,65%,.35)" stroke-width="2"/>`);
+  }
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g${h}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},55%,28%)"/><stop offset="1" stop-color="hsl(${hue2},60%,14%)"/></linearGradient></defs>
+    <rect width="100" height="100" fill="url(#g${h})"/>${shapes.join('')}<path d="M0 78 Q50 ${64 + (h % 12)} 100 78 L100 100 L0 100Z" fill="rgba(0,0,0,.35)"/></svg>`;
+}
+const CLASS_ORDER = ['Swordie', 'Heavy', 'Zoner', 'Rushdown', 'Grappler', 'Brawler'];
+// A stage drawn as a trading card. opts: size ('sm'|'lg'|'mini'), down, flip, deal ('top'|'bottom'), tag, sel, target, attrs, standing (html)
+function stageCard(st, opts = {}) {
+  const cls = ['scard', opts.size || '', opts.down ? 'down' : '', opts.flip ? 'flip' : '', opts.deal ? `deal-${opts.deal}` : '', opts.sel ? 'sel' : '', opts.target ? 'target' : '', opts.attrs ? 'clickable' : ''].join(' ');
+  const front = st ? `<div class="face front ${st.frame}">
+      <div class="title"><span class="nm">${esc(st.name)}</span><span class="fr">${st.frame}</span></div>
+      <div class="art">${cardArt(st)}</div>
+      <div class="stats">${CLASS_ORDER.map(c => { const v = st.bonus[c]; return `<span><span><i style="background:var(--${c})"></i>${c}</span><b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`; }).join('')}</div>
+      ${st.text ? `<div class="rule">${esc(st.text)}</div>` : ''}
+    </div>` : '<div class="face front Silver"></div>';
+  const tagName = opts.tag ? `<span class="tag">${opts.tag}</span>` : '';
+  const el = opts.attrs ? 'button' : 'div';
+  return `<${el} class="${cls}" ${opts.attrs || ''} ${opts.label ? `aria-label="${esc(opts.label)}"` : ''}>${tagName}<div class="inner">${front}<div class="face back"><div class="seal">SB</div></div></div>${opts.standing || ''}</${el}>`;
+}
+function token(id, opts = {}) {
+  const f = F(id);
+  const el = opts.attrs ? 'button' : 'div';
+  return `<${el} class="token ${opts.side || ''} ${opts.sel ? 'sel' : ''} ${opts.out ? 'out' : ''}" style="--c:var(--${f.class})" ${opts.attrs || ''}><span class="nm">${esc(f.name)}</span>${chip(f.class)}<span class="pw">${f.power}</span></${el}>`;
+}
+
 function bonusGrid(st) {
   return `<div class="bonuses">${Object.entries(st.bonus).map(([c, v]) => `<span>${c} <b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`).join('')}</div>`;
 }
@@ -61,8 +96,7 @@ function playEvent(e) {
   if (e.type === 'battleStarted') {
     const st = S(e.stageId);
     seenFaceUp.add(e.uid);
-    fx(`<div class="fxcard flipcard frame-${st.frame}"><div class="small muted">The stage flips</div><div class="fxbig" style="font-size:clamp(28px,5vw,42px)">${esc(st.name)}</div>
-      <div class="small">${st.frame} stage</div><div style="max-width:360px;margin:10px auto 0">${bonusGrid(st)}</div>${st.text ? `<p><b>${esc(st.text)}</b></p>` : ''}</div>`, 1800);
+    fx(`<div style="display:grid;justify-items:center;gap:12px"><div class="fxcard pop" style="padding:10px 18px;width:auto"><b>The stage flips!</b></div>${stageCard(st, { size: 'lg', flip: true })}</div>`, 2000);
   }
   if (e.type === 'itemPlayed') {
     const it = I(e.itemId);
@@ -111,7 +145,7 @@ socket.on('state', st => {
   if (game && prev && game.phase === 'turn' && game.current === game.you && (prev.current !== game.you || prev.phase !== 'turn' || prev.turn !== game.turn)) {
     fx(`<div class="fxcard pop"><div class="fxbig" style="color:var(--accent)">Your turn</div></div>`, 800);
   }
-  if (game && prev && prev.phase === 'over' && game.phase === 'loadout') { lastLanding = null; seenFaceUp.clear(); seenOccupant.clear(); }
+  if (game && prev && prev.phase === 'over' && game.phase === 'loadout') { lastLanding = null; seenFaceUp.clear(); seenOccupant.clear(); seenSlots.clear(); }
   render();
 });
 
@@ -174,8 +208,8 @@ function renderLoadout() {
       const tooMuch = !sel && (ui.fighters.length >= 3 || power + f.power > budget);
       return `<button class="card ${sel ? 'sel' : ''} ${tooMuch ? 'dim' : ''}" data-f="${f.id}"><b>${esc(f.name)}</b>${chip(f.class)}<span class="small">${f.tier} · ${f.power}</span></button>`;
     }).join('')}</div></div>
-  <div class="panel"><h2>Stages</h2>${frames.map(fr => `<h3>${fr}</h3><div class="grid">${D.stages.filter(s => s.frame === fr).map(s =>
-    `<button class="card ${ui.stages[fr] === s.id ? 'sel' : ''}" data-s="${s.id}" data-fr="${fr}"><b>${esc(s.name)}</b>${bonusGrid(s)}${s.text ? `<div class="small muted" style="margin-top:4px">${esc(s.text)}</div>` : ''}</button>`).join('')}</div>`).join('')}</div>
+  <div class="panel"><h2>Stages</h2>${frames.map(fr => `<h3>${fr}</h3><div class="hand-row">${D.stages.filter(s => s.frame === fr).map(s =>
+    stageCard(s, { size: 'sm', sel: ui.stages[fr] === s.id, attrs: `data-s="${s.id}" data-fr="${fr}"`, label: s.name })).join('')}</div>`).join('')}</div>
   <div class="panel"><h2>Items</h2>${colors.map(c => `<h3>${c}</h3><div class="grid">${D.items.filter(i => i.color === c).map(i =>
     `<button class="card ${ui.items[c] === i.id ? 'sel' : ''}" data-i="${i.id}" data-c="${c}"><b>${esc(i.name)}</b><span class="small muted">${esc(i.text)}</span></button>`).join('')}</div>`).join('')}</div>`;
   const s = document.getElementById('search');
@@ -208,71 +242,75 @@ function statusText() {
 function renderGame() {
   const g = game, you = g.you, opp = 1 - you, me = g.players[you], them = g.players[opp];
   const myTurn = g.current === you;
-  const pips = n => Array.from({ length: g.settings.winsNeeded }, (_, i) => `<span class="pip ${i < n ? 'on' : ''}"></span>`).join('');
+  const pips = (n, side) => `<span class="pips" style="display:inline-flex;gap:5px;vertical-align:middle">${Array.from({ length: g.settings.winsNeeded }, (_, i) => `<span class="pip ${i < n ? 'on' : ''}" style="${i < n ? `background:var(--${side});border-color:var(--${side})` : ''}"></span>`).join('')}</span>`;
   const yoursToAct = (g.phase === 'turn' && myTurn) || (g.phase === 'launch' && g.launch.player === you) || (g.phase === 'battle' && g.battle.toAct === you) || (g.phase === 'reaction' && g.reaction.player === you) || (g.phase === 'refill' && g.refillBy === you);
   const ll = lastLanding;
-  $app.innerHTML = `<div class="cols"><div>
-    <div class="panel">
-      <div class="score">
-        <div class="side you"><b>${esc(me.name)} (you)</b><div class="pips">${pips(me.stages.won.length)}</div></div>
-        <div class="muted small">first to ${g.settings.winsNeeded}</div>
-        <div class="side them"><b>${esc(them.name)}</b><div class="pips">${pips(them.stages.won.length)}</div></div>
-      </div>
-      <div class="status ${yoursToAct ? 'yours' : ''}">${statusText()}</div>
+  const usedPile = pl => `<div class="pile"><div class="label">Stages won<br><b>${pl.stages.won.length}</b> / ${g.settings.winsNeeded}</div><div class="minis">${pl.stages.won.map(id => stageCard(S(id), { size: 'mini' })).join('') || '<span class="small muted">none</span>'}</div></div>`;
+  const placing = (g.phase === 'setup' && !me.setupPlaced) || (g.phase === 'refill' && g.refillBy === you);
+
+  $app.innerHTML = `<div class="table"><div>
+    <div class="side-strip them">
+      <div class="strip-row"><div class="who"><b style="color:var(--them)">${esc(them.name)}</b> ${pips(them.stages.won.length, 'them')}</div>
+        <div class="strip-row">${Array.from({ length: them.fighters.unusedCount }, () => '<div class="token hidden" title="Fighter in hand"></div>').join('')}
+          ${them.fighters.defeated.map(id => token(id, { side: 'them', out: true })).join('')}</div>
+        <span class="small muted">${them.items.unusedCount} item${them.items.unusedCount === 1 ? '' : 's'} · ${them.stages.unusedCount} stage${them.stages.unusedCount === 1 ? '' : 's'} in hand${them.items.used.length ? ` · used: ${them.items.used.map(id => esc(I(id).name)).join(', ')}` : ''}</span></div>
+      ${usedPile(them)}
+    </div>
+
+    <div class="mat">
+      <span class="mat-label lbl-top">${esc(them.name).toUpperCase()}'S SIDE</span><span class="mat-label lbl-bottom">YOUR SIDE</span>
+      <div class="cardrow">${g.field.map(fieldCard).join('') || '<div class="empty-mat">No stages on the field yet.</div>'}</div>
+    </div>
+
+    <div class="action">
+      <div class="status ${yoursToAct ? 'yours' : ''}" style="margin-top:0">${statusText()}</div>
       ${ll ? `<div class="lastlaunch">Last launch: ${who(ll.who)} · ${esc(F(ll.fighterId).name)} <span class="res ${!ll.hit ? 'miss' : ll.perfect ? 'perfect' : 'hit'}">${!ll.hit ? 'MISSED' : ll.perfect ? 'PERFECT' : 'LANDED'}</span></div>` : ''}
+      ${g.phase === 'launch' ? meterHtml() : ''}
+      ${g.phase === 'battle' ? battleHtml() : ''}
+      ${g.phase === 'reaction' && g.reaction.player === you ? `<div class="row" style="justify-content:center;margin-top:10px"><button id="pit">Play Pitfall</button><button class="ghost" id="nopit">Let it stand</button></div>` : ''}
+      ${g.phase === 'turn' && myTurn ? turnControls() : ''}
+      ${placing ? placeHtml() : ''}
       ${g.phase === 'over' ? `<p style="text-align:center">${esc(g.endReason)}</p><div class="row" style="justify-content:center"><button id="rematch">Rematch</button></div>` : ''}
     </div>
-    ${g.phase === 'launch' ? meterHtml() : ''}
-    ${g.phase === 'battle' ? battleHtml() : ''}
-    ${g.phase === 'reaction' && g.reaction.player === you ? `<div class="panel row"><button id="pit">Play Pitfall</button><button class="ghost" id="nopit">Let it stand</button></div>` : ''}
-    <div class="panel"><h2>Field</h2><div class="field">${g.field.map(slotHtml).join('') || '<p class="muted">No stages on the field.</p>'}</div>
-      ${g.phase === 'turn' && myTurn ? turnControls() : ''}</div>
-    ${(g.phase === 'setup' && !me.setupPlaced) || (g.phase === 'refill' && g.refillBy === you) ? placeHtml() : ''}
-    <div class="panel"><h2>Your hand</h2>
-      <h3>Fighters ready to launch</h3><div class="grid">${me.fighters.unused.map(id => fighterCard(id, g.phase === 'turn' && myTurn)).join('') || '<span class="muted small">None ready. Your fighters are on the field or defeated.</span>'}</div>
-      <h3>Items</h3><div class="grid">${me.items.unused.map(id => `<div class="card"><b>${esc(I(id).name)}</b><span class="small muted">${esc(I(id).text)}</span></div>`).join('') || '<span class="muted small">None left</span>'}</div>
-      <h3>Stages not placed</h3><p class="small">${me.stages.unused.map(id => esc(S(id).name)).join(', ') || 'None'}</p>
-      <p class="small muted">Defeated: ${me.fighters.defeated.map(id => esc(F(id).name)).join(', ') || 'none'} · Stages won: ${me.stages.won.map(id => esc(S(id).name)).join(', ') || 'none'}</p>
+
+    <div class="side-strip you">
+      <div>
+        <div class="who" style="margin-bottom:8px"><b style="color:var(--you)">${esc(me.name)} (you)</b> ${pips(me.stages.won.length, 'you')}</div>
+        <div class="hand-row">${me.fighters.unused.map(id => token(id, { side: 'you', sel: ui.pickFighter === id, attrs: g.phase === 'turn' && myTurn ? `data-pick="${id}"` : '' })).join('') || '<span class="small muted">No fighters in hand. Yours are on the field or defeated.</span>'}
+          ${me.fighters.defeated.map(id => token(id, { side: 'you', out: true })).join('')}</div>
+        <h3>Items</h3>
+        <div class="hand-row">${me.items.unused.map(id => { const it = I(id); return `<div class="icard ${it.color}"><b>${esc(it.name)}</b><span>${esc(it.text)}</span></div>`; }).join('') || '<span class="small muted">No items left</span>'}</div>
+        ${!placing && me.stages.unused.length ? `<h3>Stages in hand</h3><div class="minis" style="gap:0">${me.stages.unused.map(id => `<span title="${esc(S(id).name)}">${stageCard(S(id), { size: 'mini' })}</span>`).join('')}</div>` : ''}
+      </div>
+      ${usedPile(me)}
     </div>
   </div><div>
-    <div class="panel"><h2 style="color:var(--them)">${esc(them.name)}</h2>
-      <p class="small">${them.fighters.unusedCount} fighters in hand · ${them.items.unusedCount} items left · ${them.stages.unusedCount} stages not placed</p>
-      <p class="small muted">Defeated: ${them.fighters.defeated.map(id => esc(F(id).name)).join(', ') || 'none'}<br>Items used: ${them.items.used.map(id => esc(I(id).name)).join(', ') || 'none'}<br>Stages won: ${them.stages.won.map(id => esc(S(id).name)).join(', ') || 'none'}</p>
-    </div>
     ${g.lastBattle ? lastBattleHtml(g.lastBattle) : ''}
     <div class="panel"><h2>Log</h2><div class="log">${[...g.log].reverse().map(l => `<div>${esc(l)}</div>`).join('')}</div></div>
   </div></div>`;
   bindGame();
 }
 
-function fighterCard(id, pickable) {
-  const f = F(id);
-  return `<button class="card ${ui.pickFighter === id ? 'sel' : ''}" ${pickable ? `data-pick="${id}"` : 'disabled'}><b>${esc(f.name)}</b>${chip(f.class)}<span class="small">${f.power}</span></button>`;
-}
-
-function slotHtml(f) {
+const seenSlots = new Set();
+function fieldCard(f) {
   const g = game, you = g.you;
   const st = f.stageId ? S(f.stageId) : null;
-  const occ = f.occupant ? F(f.occupant.fighterId) : null;
-  // a stage holding your own fighter can't be a launch target (Warp Star can still pick it)
   const ownHere = f.occupant && f.occupant.player === you;
-  const clickable = g.phase === 'turn' && g.current === you && (!ownHere || ui.mode === 'warp' || ui.mode === 'peek' && !f.faceUp);
+  const clickable = g.phase === 'turn' && g.current === you && (!ownHere || ui.mode === 'warp' || (ui.mode === 'peek' && !f.faceUp));
   const isTarget = (g.launch && g.launch.uid === f.uid) || (g.battle && g.battle.uid === f.uid);
-  // play the flip/arrival animations only the first time we see them
+  // animations play once: deal when a card first appears, flip when it first turns face up
+  const deal = !seenSlots.has(f.uid) ? (isMe(f.placedBy) ? 'bottom' : 'top') : null; seenSlots.add(f.uid);
   const flip = f.faceUp && !seenFaceUp.has(f.uid); if (f.faceUp) seenFaceUp.add(f.uid);
-  const occKey = occ ? `${f.occupant.player}:${f.occupant.fighterId}` : '';
-  const arrive = occ && seenOccupant.get(f.uid) !== occKey; seenOccupant.set(f.uid, occKey);
-  const note = st && !f.faceUp ? (f.placedBy === you ? 'Your stage · face down to them' : 'Peeked with Assist Trophy') : '';
-  const head = st
-    ? `<div class="stagehead front ${flip ? 'flip' : ''}"><div class="name">${esc(st.name)} <span class="small muted">${st.frame}</span></div>${bonusGrid(st)}${st.text ? `<div class="small muted" style="margin-top:4px">${esc(st.text)}</div>` : ''}${note ? `<div class="small" style="margin-top:4px">${note}</div>` : ''}</div>`
-    : `<div class="stagehead back"><div><b>Face-down stage</b><div class="small muted">Placed by ${isMe(f.placedBy) ? 'you' : esc(g.players[f.placedBy].name)}</div></div></div>`;
-  const body = occ
-    ? `<div class="occupant ${sideCls(f.occupant.player)} ${arrive ? 'arrive' : ''}"><div class="owner">${isMe(f.occupant.player) ? 'YOUR FIGHTER' : `${esc(g.players[f.occupant.player].name).toUpperCase()}'S FIGHTER`}</div>
-        <div class="fname">${esc(occ.name)}</div><div>${chip(occ.class)} <b>${occ.power}</b> Power</div></div>`
-    : `<div class="occupant empty"><b>Empty</b><span class="small">Land here to claim it</span></div>`;
-  const tag = g.battle && g.battle.uid === f.uid ? 'BATTLE' : g.launch && g.launch.uid === f.uid ? 'TARGET' : ui.pickSlot === f.uid ? 'SELECTED' : '';
-  return `<button class="slot ${st && f.faceUp ? `frame-${st.frame}` : ''} ${clickable ? 'clickable' : ''} ${ui.pickSlot === f.uid || ui.warpFrom === f.uid ? 'sel' : ''} ${isTarget ? 'target' : ''}" ${clickable ? `data-slot="${f.uid}"` : 'tabindex="-1"'}>
-    ${tag ? `<span class="tag">${tag}</span>` : ''}${head}${body}</button>`;
+  const occKey = f.occupant ? `${f.occupant.player}:${f.occupant.fighterId}` : '';
+  const arrive = f.occupant && seenOccupant.get(f.uid) !== occKey; seenOccupant.set(f.uid, occKey);
+  const standing = f.occupant ? `<div class="standing ${arrive ? 'arrive' : ''}">${token(f.occupant.fighterId, { side: sideCls(f.occupant.player) })}
+      <div class="bar ${sideCls(f.occupant.player)}">${isMe(f.occupant.player) ? 'YOURS' : 'THEIRS'}</div></div>` : '';
+  const tag = g.battle && g.battle.uid === f.uid ? 'BATTLE' : g.launch && g.launch.uid === f.uid ? 'TARGET' : ui.pickSlot === f.uid ? 'SELECTED'
+    : st && !f.faceUp ? (isMe(f.placedBy) ? 'FACE DOWN · YOURS' : 'PEEKED') : '';
+  return stageCard(st, {
+    down: !st, flip, deal, tag, sel: ui.pickSlot === f.uid || ui.warpFrom === f.uid, target: isTarget, standing,
+    attrs: clickable ? `data-slot="${f.uid}"` : '', label: st ? st.name : 'Face-down stage',
+  });
 }
 
 function turnControls() {
@@ -289,10 +327,8 @@ function turnControls() {
 
 function placeHtml() {
   const me = game.players[game.you];
-  return `<div class="panel"><h2>Place a stage</h2><div class="grid">${me.stages.unused.map(id => {
-    const s = S(id);
-    return `<button class="card" data-place="${id}"><b>${esc(s.name)}</b><span class="small muted">${s.frame}</span>${bonusGrid(s)}</button>`;
-  }).join('')}</div></div>`;
+  return `<h3 style="text-align:center">Choose a stage to place face down</h3><div class="hand-row" style="justify-content:center">${me.stages.unused.map(id =>
+    stageCard(S(id), { size: 'sm', attrs: `data-place="${id}"`, label: `Place ${S(id).name}` })).join('')}</div>`;
 }
 
 function battleHtml() {
@@ -300,7 +336,7 @@ function battleHtml() {
   const side = p => { const f = F(b.fighters[p]); return `<div class="fighter ${sideCls(p)}"><div class="small"><b>${who(p)}</b> · ${p === b.attacker ? 'launched' : 'defending'}</div><div class="fname">${esc(f.name)}</div>${chip(f.class)} <b>${f.power}</b>
     <div class="small" style="margin-top:6px">Items: ${b.played[p].map(x => esc(I(x.itemId).name) + (x.cancelled ? ' (cancelled)' : '') + (x.class ? ` → ${x.class}` : '')).join(', ') || 'none'}</div></div>`; };
   const mine = b.toAct === you;
-  return `<div class="panel"><h2>Battle on ${esc(st.name)}</h2><p class="small muted">${st.text ? `${esc(st.text)} · ` : ''}${b.perfect ? 'Perfect launch +30 · ' : ''}up to ${b.maxItems} item${b.maxItems === 1 ? '' : 's'} each</p>
+  return `<div style="margin-top:12px"><h2>Battle on ${esc(st.name)}</h2><p class="small muted">${st.text ? `${esc(st.text)} · ` : ''}${b.perfect ? 'Perfect launch +30 · ' : ''}up to ${b.maxItems} item${b.maxItems === 1 ? '' : 's'} each</p>
     <div class="versus">${side(you)}<div class="vs">VS</div>${side(1 - you)}</div>
     ${mine ? `<h3>Your move</h3><div class="row">${b.playable.map(id => I(id).effect === 'changeClass'
       ? `<select id="pkClass">${Object.keys(game.settings.classWheel).map(c => `<option>${c}</option>`).join('')}</select><button data-item="${id}">Play ${esc(I(id).name)}</button>`
@@ -318,7 +354,7 @@ function lastBattleHtml(lb) {
 function meterHtml() {
   const L = game.launch;
   const mine = L.player === game.you;
-  return `<div class="panel"><h2>${mine ? 'Launch!' : `${esc(game.players[L.player].name)} is launching ${esc(F(L.fighterId).name)}`}</h2><div class="meter" id="meter" tabindex="0" aria-label="Launch meter">
+  return `<div style="margin-top:12px"><h2>${mine ? 'Launch!' : `${esc(game.players[L.player].name)} is launching ${esc(F(L.fighterId).name)}`}</h2><div class="meter" id="meter" tabindex="0" aria-label="Launch meter">
     <div class="zone" style="left:${(L.zoneCenter - L.zoneWidth / 2) * 100}%;width:${L.zoneWidth * 100}%"></div>
     <div class="perf" style="left:${(L.zoneCenter - L.perfectWidth / 2) * 100}%;width:${L.perfectWidth * 100}%"></div>
     <div class="marker" id="marker"></div><div class="timer" id="mtimer"></div></div>
