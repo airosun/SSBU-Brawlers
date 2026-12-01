@@ -271,6 +271,32 @@ test("Dracula's Castle: double KO, nobody wins the stage", () => {
   assert.equal(g.players[0].stages.won.length + g.players[1].stages.won.length, 0);
 });
 
+function lastFighterDraculas(aFighters, bFighters) {
+  const g = setUp();
+  g.field[0].stageId = 'draculas-castle';
+  g.field[0].occupant = { player: 1, fighterId: 'link', order: 1 };
+  g.field[1].occupant = null;
+  g.players[0].fighters.unused = aFighters; g.players[0].fighters.resting = [];
+  g.players[1].fighters.unused = bFighters; g.players[1].fighters.resting = [];
+  g.current = 0; g.phase = 'turn';
+  launch(g, 'mario', g.field[0].uid, 'perfect');
+  while (g.phase === 'battle') g.act(g.battle.toAct, { type: 'battlePass' });
+  return g;
+}
+
+test("Dracula's Castle: if both players run out of fighters the game ends right away", () => {
+  const g = lastFighterDraculas(['mario'], []);
+  assert.equal(g.phase, 'over');
+  assert.equal(g.winner, 'draw');
+  assert.ok(g.events.some(e => e.type === 'gameOver'));
+});
+
+test("Dracula's Castle: if one player runs out of fighters the other wins right away", () => {
+  const g = lastFighterDraculas(['mario', 'luigi'], []);
+  assert.equal(g.phase, 'over');
+  assert.equal(g.winner, 0);
+});
+
 test('Garreg Mach Monastery: printed Power does not count', () => {
   const g = forcedBattle('garreg-mach-monastery', 'kirby', 'link');
   const s = g.lastBattle.score;

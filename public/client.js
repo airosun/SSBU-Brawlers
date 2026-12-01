@@ -118,6 +118,12 @@ function updateBackground() {
 // ---------- animation queue ----------
 const fxQueue = [];
 let fxBusy = false;
+// original simple silhouettes for the Dracula's Castle animation
+const BAT_SVG = `<svg viewBox="0 0 64 32" aria-hidden="true"><path fill="currentColor" d="M32 10c-1.6 0-2.6-3-2.6-3L28 10c-3-.4-5 1-6.5 3.2C19 9 14 6.5 8 7c2 2 2.5 4.6 2 7C6.5 12.5 3 13 0 15.5c4 0 7 1.4 9 4 2-1.3 5-1.4 7 .3 1.5-1.8 4.6-2.2 7-.6 2 1.6 4.8 4 9 6.8 4.2-2.8 7-5.2 9-6.8 2.4-1.6 5.5-1.2 7 .6 2-1.7 5-1.6 7-.3 2-2.6 5-4 9-4-3-2.5-6.5-3-10-1.5-.5-2.4 0-5 2-7-6-.5-11 2-13.5 6.2C41 11 39 9.6 36 10l-1.4-3s-1 3-2.6 3z"/></svg>`;
+const SKULL_SVG = `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#f4ece0" stroke-width="10" stroke-linecap="round"><line x1="14" y1="62" x2="86" y2="94"/><line x1="86" y1="62" x2="14" y2="94"/></g>
+  <g fill="#f4ece0"><circle cx="10" cy="60" r="7"/><circle cx="18" cy="56" r="7"/><circle cx="90" cy="60" r="7"/><circle cx="82" cy="56" r="7"/><circle cx="10" cy="96" r="7"/><circle cx="18" cy="99" r="6"/><circle cx="90" cy="96" r="7"/><circle cx="82" cy="99" r="6"/>
+  <path d="M50 6C30 6 18 20 18 38c0 10 5 17 12 21v10h40V59c7-4 12-11 12-21C82 20 70 6 50 6z"/></g>
+  <g fill="#1a0a0c"><ellipse cx="37" cy="40" rx="9" ry="10"/><ellipse cx="63" cy="40" rx="9" ry="10"/><path d="M50 50l-6 10h12z"/><rect x="38" y="63" width="4" height="7"/><rect x="48" y="63" width="4" height="7"/><rect x="58" y="63" width="4" height="7"/></g></svg>`;
 function fx(html, ms) { fxQueue.push({ html, ms }); if (!fxBusy) nextFx(); }
 function nextFx() {
   const item = fxQueue.shift();
@@ -254,6 +260,16 @@ function playEvent(e) {
   if (e.type === 'battleStarted') {
     const st = S(e.stageId);
     seenFaceUp.add(e.uid);
+    if (st.effect === 'doubleKO') {
+      // Dracula's Castle: the card flips and a swarm of bats sweeps across the screen
+      const bats = Array.from({ length: 26 }, (_, i) => {
+        const top = 4 + Math.random() * 84, size = 26 + Math.random() * 46, delay = Math.random() * 1.4, dur = 1.3 + Math.random() * 1.1;
+        return `<span class="bat ${i % 2 ? 'rtl' : ''}" style="top:${top}%;width:${size}px;animation-delay:${delay.toFixed(2)}s;animation-duration:${dur.toFixed(2)}s">${BAT_SVG}</span>`;
+      }).join('');
+      fx(`<div class="bat-scene"><div style="display:grid;justify-items:center;gap:12px"><div class="fxcard pop" style="padding:10px 18px;width:auto"><b>The stage flips!</b></div>${stageCard(st, { size: 'lg', flip: true })}
+        <div class="fxcard pop dko-warn"><b>Double KO stage:</b> both fighters will be taken out.</div></div><div class="bats">${bats}</div></div>`, 3400);
+      return;
+    }
     fx(`<div style="display:grid;justify-items:center;gap:12px"><div class="fxcard pop" style="padding:10px 18px;width:auto"><b>The stage flips!</b></div>${stageCard(st, { size: 'lg', flip: true })}</div>`, 2000);
   }
   if (e.type === 'itemPlayed') {
@@ -261,6 +277,23 @@ function playEvent(e) {
     const extra = e.cancelledItemId ? `<p><b>Cancels ${esc(I(e.cancelledItemId).name)}!</b></p>` : e.chosenClass ? `<p><b>Now counts as ${esc(e.chosenClass)}.</b></p>` : '';
     fx(`<div class="fxcard ${isMe(e.player) ? 'fromleft' : 'fromright'} color-${it.color}"><div class="small muted">${who(e.player)} used an item</div>
       <div data-hasimg>${imgTag('items', it.id, 'fximg')}</div><div class="fxbig" style="font-size:clamp(28px,5vw,44px)">${esc(it.name)}</div><p>${esc(it.text)}</p>${extra}</div>`, 1400);
+  }
+  if (e.type === 'battleResult' && e.doubleKO) {
+    const st = S(e.stageId);
+    const order = [game.you, 1 - game.you];
+    const out = order.filter(p => !e.saved || !e.saved[p]);
+    const card = p => {
+      const f = F(e.fighters[p]);
+      const dead = !e.saved || !e.saved[p];
+      return `<div class="dko-fighter ${sideCls(p)} ${dead ? 'dead' : 'saved'}"><div class="small"><b>${who(p)}</b></div>
+        <div class="dko-pic" data-hasimg style="--c:var(--${f.class})">${imgTag('fighters', f.id, 'dko-img')}${dead ? `<div class="skull">${SKULL_SVG}</div>` : ''}</div>
+        <div class="fname">${esc(f.name)}</div>${chip(f.class)}<div class="small">${dead ? 'Taken out' : 'Saved by Fairy Bottle'}</div></div>`;
+    };
+    fx(`<div class="fxcard pop dko-card"><div class="small muted">${esc(st.name)}</div>
+      <div class="fxbig" style="color:var(--bad)">DOUBLE KO!</div>
+      <div class="dko-row">${order.map(card).join('<span class="vs-mark">VS</span>')}</div>
+      <p>${out.length === 2 ? 'The battle ends with both fighters taken out. Nobody wins the stage.' : out.length === 1 ? `${esc(F(e.fighters[out[0]]).name)} is taken out. Nobody wins the stage.` : 'Both fighters were saved. Nobody wins the stage.'}</p></div>`, 3600);
+    return;
   }
   if (e.type === 'battleResult') {
     const st = S(e.stageId);

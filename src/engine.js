@@ -199,6 +199,18 @@ class Game {
     return false;
   }
 
+  // A player with no fighters anywhere (hand, resting or on the field) is out, so the game ends right away.
+  hasFighters(p) { const f = this.players[p].fighters; return f.unused.length + f.resting.length + this.onField(p).length > 0; }
+  checkOutOfFighters() {
+    const out = [0, 1].filter(p => !this.hasFighters(p));
+    if (!out.length) return false;
+    if (out.length === 1) { this.finish(this.other(out[0]), `${this.name(out[0])} has no fighters left.`); return true; }
+    const [a, b] = [this.wins(0), this.wins(1)];
+    if (a === b) this.finish('draw', 'Both players are out of fighters, and stages won are tied.');
+    else { const w = a > b ? 0 : 1; this.finish(w, `Both players are out of fighters. ${this.name(w)} has won more stages.`); }
+    return true;
+  }
+
   stalemate() {
     const [a, b] = [this.wins(0), this.wins(1)];
     if (a === b) return this.finish('draw', 'Neither player can move, and stages won are tied.');
@@ -672,7 +684,7 @@ class Game {
     this.lastBattle = { winner, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker };
     this.battle = null;
     this.phase = 'turn';
-    if (this.checkWin()) return;
+    if (this.checkWin() || this.checkOutOfFighters()) return;
     // refill the field to 2 stages
     if (this.field.length < 2) {
       const by = [loser, winner].find(p => this.players[p].stages.unused.length > 0);
@@ -691,15 +703,18 @@ class Game {
     const b = this.battle;
     const stage = ST[b.stageId];
     const fairy = p => this.active(p, 'surviveDefeat').length > 0;
-    for (const p of [0, 1]) (fairy(p) ? this.players[p].fighters.unused : this.players[p].fighters.defeated).push(b.fighters[p]);
+    const saved = [fairy(0), fairy(1)];
+    for (const p of [0, 1]) (saved[p] ? this.players[p].fighters.unused : this.players[p].fighters.defeated).push(b.fighters[p]);
+    for (const p of [0, 1]) if (!saved[p]) { this.players[1 - p].stats.kos++; this.fstat(1 - p, b.fighters[1 - p]).kos++; }
     this.field = this.field.filter(f => f.uid !== b.uid);
     for (const pl of this.players) delete pl.peeks[b.uid];
     this.say(`Double KO on ${stage.name}! ${F[b.fighters[0]].name} and ${F[b.fighters[1]].name} are both defeated, and nobody wins the stage.`);
-    const result = { winner: null, loser: null, doubleKO: true, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: true, stolen: null };
+    const result = { winner: null, loser: null, doubleKO: true, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: true, saved, stolen: null };
     this.events.push({ type: 'battleResult', ...result });
     this.lastBattle = result;
     this.battle = null;
     this.phase = 'turn';
+    if (this.checkWin() || this.checkOutOfFighters()) return;
     if (this.field.length < 2) {
       const by = [b.defender, b.attacker].find(p => this.players[p].stages.unused.length > 0);
       if (by !== undefined) {

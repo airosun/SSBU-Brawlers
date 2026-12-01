@@ -41,7 +41,9 @@ function broadcast(room, events = []) {
   scheduleLaunchTimeout(room);
   // give human players time to watch the animations before the CPU moves again
   const FX_MS = { landing: 1200, battleStarted: 1800, itemPlayed: 1400, battleResult: 4200 };
-  room.fxDelay = events.reduce((sum, e) => sum + (FX_MS[e.type] || 0), 0);
+  // Dracula's Castle plays longer animations (bats on the flip, skulls on the double KO)
+  const dracula = e => (e.type === 'battleStarted' && e.stageId === 'draculas-castle') || (e.type === 'battleResult' && e.doubleKO);
+  room.fxDelay = events.reduce((sum, e) => sum + (dracula(e) ? 3600 : FX_MS[e.type] || 0), 0);
   scheduleCpu(room);
 }
 
