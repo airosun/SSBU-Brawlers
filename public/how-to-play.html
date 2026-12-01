@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to play · SSBU Brawlers</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .doc{max-width:900px}
+  .doc p,.doc li{max-width:70ch}
+  .doc h2{margin-top:6px}
+  .toc{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px}
+  .steps{counter-reset:s;list-style:none;padding:0}
+  .steps li{counter-increment:s;position:relative;padding-left:40px;margin-bottom:10px}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#2a1600;font-weight:800;display:grid;place-items:center}
+  .wheel{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:700}
+  .wheel .arrow{color:var(--soft)}
+  .math{background:#0d0406;border-radius:10px;padding:12px 14px;font-weight:600}
+  .scroll{overflow-x:auto}
+  .ref td,.ref th{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left;font-size:14px;vertical-align:top}
+  .ref th{color:var(--soft)}
+  .ref td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .demo{position:relative;height:56px;background:#0d0406;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.2);margin:10px 0}
+  .demo .zone{position:absolute;top:0;bottom:0;left:40%;width:30%;background:var(--accent)}
+  .demo .perf{position:absolute;top:0;bottom:0;left:52%;width:6%;background:#fff}
+  .demo .marker{position:absolute;top:-4px;bottom:-4px;width:8px;margin-left:-4px;background:#fff;border-radius:4px;box-shadow:0 0 0 3px #000;animation:sweep 2.4s linear infinite alternate}
+  @keyframes sweep{from{left:0}to{left:100%}}
+</style>
+</head>
+<body>
+<header class="top"><strong>SSBU Brawlers</strong><nav><a href="/">Back to the game</a></nav></header>
+<main class="doc">
+  <div class="panel">
+    <h2>How to play</h2>
+    <p><b>Win 3 stages before your opponent does.</b> Each turn you launch one of your fighters onto a face-down stage. When two opposing fighters land on the same stage, they battle, and the higher total wins the stage.</p>
+    <nav class="toc"><a href="#loadout">Loadout</a><a href="#setup">Setup</a><a href="#turn">Your turn</a><a href="#launch">The Launch</a><a href="#battle">Battles</a><a href="#after">After a battle</a><a href="#win">Winning</a><a href="#controls">Controls</a><a href="#stages">Stage list</a><a href="#items">Item list</a></nav>
+  </div>
+
+  <div class="panel" id="loadout">
+    <h2>1. Build your loadout</h2>
+    <ul>
+      <li><b>3 different fighters</b> whose Power adds up to <b id="budget">1500</b> or less. Strong fighters cost more of your budget, so a team with one star usually needs a cheaper fighter too.</li>
+      <li><b>3 stages:</b> 1 gold, 1 silver and 1 bronze.</li>
+      <li><b>3 items:</b> 1 red, 1 blue and 1 green. Each item can be used once per game.</li>
+    </ul>
+    <p class="muted">Your opponent can't see your loadout. They only see a fighter once it lands, and a stage once it flips in a battle.</p>
+  </div>
+
+  <div class="panel" id="setup">
+    <h2>2. Setup</h2>
+    <p>Each player places 1 of their stages face down. That makes a field of 2 stages. A coin flip decides who goes first.</p>
+  </div>
+
+  <div class="panel" id="turn">
+    <h2>3. Your turn</h2>
+    <ol class="steps">
+      <li><b>Pick a fighter</b> from your hand. Fighters already standing on the field can't be launched.</li>
+      <li><b>Pick a stage.</b> You can't pick a stage where your own fighter is already standing.</li>
+      <li><b>Launch</b> with the timing meter (below).</li>
+      <li><b>What happens next:</b> a miss sends the fighter back to your hand. Landing on an empty stage claims it: your fighter stands there. Landing on your opponent's fighter starts a battle.</li>
+    </ol>
+    <p>Some green items are used before you launch: <b>Assist Trophy</b> lets you look at a face-down stage, and <b>Warp Star</b> moves one of your standing fighters to an empty stage instead of launching.</p>
+  </div>
+
+  <div class="panel" id="launch">
+    <h2>4. The Launch</h2>
+    <p>A marker slides back and forth across a bar. <b>Stop it inside the yellow zone</b> to land. The thin white band in the middle is a <b>Perfect launch</b>.</p>
+    <div class="demo" aria-hidden="true"><div class="zone"></div><div class="perf"></div><div class="marker"></div></div>
+    <ul>
+      <li>The zone is <b>30%</b> of the bar for an empty stage and <b>20%</b> for a stage with an opponent on it, so starting a battle is harder than claiming a stage.</li>
+      <li>A Perfect launch that starts a battle gives your fighter <b>+30</b> in that battle.</li>
+      <li>The zone moves every launch, and you have 5 seconds before it counts as a miss.</li>
+      <li>In <b>Luck mode</b> there's no meter: you have a 75% chance to land on an empty stage and 60% on an occupied one.</li>
+    </ul>
+  </div>
+
+  <div class="panel" id="battle">
+    <h2>5. Battles</h2>
+    <p>When a battle starts, the stage flips face up and its rule (if it has one) takes effect. Then players take turns playing a battle item or passing, starting with the player who launched. Normally each player can play <b>1 item per battle</b>. When both pass in a row, the totals are compared:</p>
+    <p class="math">Total = printed Power + class advantage + Perfect launch + stage bonus + items</p>
+    <ul>
+      <li><b>Higher total wins.</b> A tie goes to the fighter that was on the stage first.</li>
+      <li><b>Stage bonus:</b> each stage gives every class a bonus (sometimes negative). Your fighter gets the bonus for its own class.</li>
+      <li><b>Class advantage:</b> if your fighter's class beats the other's on the class wheel, you get <b>+100</b>.</li>
+    </ul>
+    <h3>Class wheel</h3>
+    <div class="wheel" id="wheel"></div>
+    <p class="small muted">Each class beats the next one in the circle and loses to the one before it. Every other matchup is even.</p>
+  </div>
+
+  <div class="panel" id="after">
+    <h2>6. After a battle</h2>
+    <ul>
+      <li>The winner takes the stage card. It counts toward their 3 wins.</li>
+      <li>The losing fighter is <b>defeated</b> and out for the rest of the game.</li>
+      <li>The winning fighter goes back to its owner's hand and can be launched again.</li>
+      <li>The field is refilled to 2 stages. The player who lost places the new stage (or the other player, if the loser has none left).</li>
+    </ul>
+  </div>
+
+  <div class="panel" id="win">
+    <h2>7. Winning</h2>
+    <ul>
+      <li>The first player to win <b>3 stages</b> wins the game.</li>
+      <li>If you have no fighters left in your hand or on the field at the start of your turn, you lose.</li>
+      <li>If you can't launch (all your fighters are standing, or every stage has your own fighter on it), you pass. If both players pass in a row, whoever has won more stages wins; if that's tied too, it's a draw.</li>
+    </ul>
+  </div>
+
+  <div class="panel" id="controls">
+    <h2>Controls</h2>
+    <ul>
+      <li>Click a fighter in your hand, then click a stage on the field.</li>
+      <li>Press <kbd>Space</kbd> (or the Launch button) to start the meter, then <kbd>Space</kbd> again, a click or a tap to stop it.</li>
+      <li>On the field, <span style="color:var(--you);font-weight:700">blue</span> fighters are yours and <span style="color:var(--them);font-weight:700">red</span> fighters are your opponent's.</li>
+      <li>Animations show each launch result, stage flip, item and knockout. Click anywhere to skip one.</li>
+    </ul>
+  </div>
+
+  <div class="panel" id="stages">
+    <h2>Stage list</h2>
+    <p class="muted">Silver stages only give bonuses. Bronze stages add a condition. Gold stages change how the battle works.</p>
+    <div class="scroll"><table class="ref" id="stageTable"></table></div>
+  </div>
+
+  <div class="panel" id="items">
+    <h2>Item list</h2>
+    <p class="muted">Red items depend on your fighter's class, blue items add Power, and green items are special tricks.</p>
+    <div class="scroll"><table class="ref" id="itemTable"></table></div>
+  </div>
+</main>
+<script>
+{
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const chip = c => `<span class="chip" style="background:var(--${c})">${c}</span>`;
+  fetch('/api/data').then(r => r.json()).then(D => {
+    document.getElementById('budget').textContent = D.settings.powerBudget;
+    const wheel = D.settings.classWheel;
+    const order = []; let c = Object.keys(wheel)[0];
+    for (let i = 0; i < 6; i++) { order.push(c); c = wheel[c]; }
+    document.getElementById('wheel').innerHTML = [...order, order[0]].map(chip).join('<span class="arrow">beats</span>');
+    const classes = order;
+    document.getElementById('stageTable').innerHTML = `<tr><th>Stage</th><th>Frame</th>${classes.map(c => `<th>${c}</th>`).join('')}<th>Rule</th></tr>` +
+      ['Silver', 'Bronze', 'Gold'].flatMap(fr => D.stages.filter(s => s.frame === fr)).map(s =>
+        `<tr><td><b>${esc(s.name)}</b></td><td>${s.frame}</td>${classes.map(c => { const v = s.bonus[c]; return `<td class="num ${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</td>`; }).join('')}<td>${esc(s.text || '')}</td></tr>`).join('');
+    const when = { battle: 'During a battle', beforeLaunch: 'Before you launch', afterOpponentLands: 'After your opponent lands on an empty stage' };
+    document.getElementById('itemTable').innerHTML = '<tr><th>Item</th><th>Color</th><th>When</th><th>Effect</th></tr>' +
+      D.items.map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${i.color}</td><td>${when[i.timing] || ''}</td><td>${esc(i.text)}</td></tr>`).join('');
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>

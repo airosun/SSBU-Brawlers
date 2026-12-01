@@ -218,6 +218,7 @@ class Game {
     if (slot.faceUp) fail('That stage is already face up.');
     this.takeItem(p, itemId, 'beforeLaunch');
     this.players[p].peeks[uid] = slot.stageId;
+    this.events.push({ type: 'itemPlayed', player: p, itemId });
     this.say(`${this.name(p)} used Assist Trophy to look at a face-down stage.`);
     this.events.push({ type: 'peek', player: p, uid, stageId: slot.stageId });
   }
@@ -230,6 +231,7 @@ class Game {
     if (!from.occupant || from.occupant.player !== p) fail('Pick one of your standing fighters.');
     if (to.occupant) fail('Warp Star needs an empty stage.');
     this.takeItem(p, itemId, 'beforeLaunch');
+    this.events.push({ type: 'itemPlayed', player: p, itemId });
     to.occupant = { ...from.occupant, order: ++this.order };
     from.occupant = null;
     this.passStreak = 0;
@@ -308,6 +310,7 @@ class Game {
     const slot = this.slot(uid);
     this.launch = null;
     this.phase = 'turn';
+    this.events.push({ type: 'landing', player: p, fighterId, uid, hit, perfect, note: note || null, battle: hit && !!slot.occupant });
     if (!hit) {
       this.say(`Missed${note ? ` (${note})` : ''}. ${F[fighterId].name} goes back to ${this.name(p)}'s unused pile.`);
       return this.endTurn();
@@ -335,6 +338,7 @@ class Game {
     if (this.phase !== 'reaction' || this.reaction.player !== p) fail("You can't play Pitfall now.");
     if (IT[itemId]?.effect !== 'pitfall') fail('That item is not Pitfall.');
     this.takeItem(p, itemId, 'afterOpponentLands');
+    this.events.push({ type: 'itemPlayed', player: p, itemId });
     const slot = this.slot(this.reaction.uid);
     const occ = slot.occupant;
     slot.occupant = null;
@@ -372,7 +376,7 @@ class Game {
     };
     this.phase = 'battle';
     this.say(`The stage flips: ${stage.name}${stage.text ? ` — ${stage.text}` : ''}`);
-    this.events.push({ type: 'battleStarted', stageId: slot.stageId });
+    this.events.push({ type: 'battleStarted', stageId: slot.stageId, uid: slot.uid });
     this.autoPass();
   }
 
@@ -411,13 +415,16 @@ class Game {
       if (!CLASSES.includes(chosenClass)) fail('Choose a class for Poké Ball.');
       rec.class = chosenClass;
     }
+    let cancelledItemId = null;
     if (it.effect === 'cancelItem') {
       const target = [...b.played[this.other(p)]].reverse().find(x => !x.cancelled);
       target.cancelled = true;
+      cancelledItemId = target.itemId;
       this.say(`${this.name(p)} played Timer and cancelled ${IT[target.itemId].name}.`);
     } else {
       this.say(`${this.name(p)} played ${it.name}${rec.class ? ` (counts as ${rec.class})` : ''}.`);
     }
+    this.events.push({ type: 'itemPlayed', player: p, itemId, chosenClass: rec.class || null, cancelledItemId });
     b.played[p].push(rec);
     b.passes = 0;
     b.toAct = this.other(p);
@@ -512,14 +519,16 @@ class Game {
     for (const pl of this.players) delete pl.peeks[b.uid];
     this.say(`${F[wf].name} ${score[winner].total} vs ${F[lf].name} ${score[loser].total}. ${this.name(winner)} wins ${stage.name}!` +
       (stage.effect === 'noDefeat' ? ` ${F[lf].name} isn't defeated.` : ` ${F[lf].name} is defeated.`));
+    let stolen = null;
     if (stage.effect === 'stealItem' && this.players[loser].items.unused.length) {
       const pool = this.players[loser].items.unused;
       const taken = pool[Math.floor(this.rng() * pool.length)];
       this.players[loser].items.unused = pool.filter(id => id !== taken);
       this.players[winner].items.unused.push(taken);
+      stolen = taken;
       this.say(`${this.name(winner)} takes ${IT[taken].name} from ${this.name(loser)}.`);
     }
-    this.events.push({ type: 'battleResult', winner, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker });
+    this.events.push({ type: 'battleResult', winner, loser, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: stage.effect !== 'noDefeat', stolen });
     this.lastBattle = { winner, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker };
     this.battle = null;
     this.phase = 'turn';

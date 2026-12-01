@@ -39,6 +39,9 @@ function broadcast(room, events = []) {
     events.filter(e => e.player === undefined || e.type !== 'peek' || e.player === i).forEach(e => sock.emit('event', e));
   });
   scheduleLaunchTimeout(room);
+  // give human players time to watch the animations before the CPU moves again
+  const FX_MS = { landing: 1200, battleStarted: 1800, itemPlayed: 1400, battleResult: 2800 };
+  room.fxDelay = events.reduce((sum, e) => sum + (FX_MS[e.type] || 0), 0);
   scheduleCpu(room);
 }
 
@@ -65,7 +68,8 @@ function scheduleCpu(room) {
       } catch (e2) { console.error('CPU fallback failed:', e2.message); }
       scheduleCpu(room);
     }
-  }, move.delayMs);
+  }, move.delayMs + (move.action.type === 'stopLaunch' ? 0 : room.fxDelay || 0));
+  room.fxDelay = 0;
 }
 
 function scheduleLaunchTimeout(room) {
