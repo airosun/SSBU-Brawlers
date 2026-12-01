@@ -23,6 +23,40 @@ const isMe = p => game && p === game.you;
 const who = p => (isMe(p) ? 'You' : esc(game.players[p].name));
 const sideCls = p => (isMe(p) ? 'you' : 'them');
 
+// Log lines: item and stage names get a hover/tap tooltip with their effect.
+let tipTerms = null;
+function logHtml(line) {
+  if (!tipTerms) {
+    tipTerms = [
+      ...D.items.map(i => ({ name: i.name, tip: `${i.color} item: ${i.text}`, cls: `tip-${i.color}` })),
+      ...D.stages.map(st => ({ name: st.name, tip: `${st.frame} stage: ${CLASS_ORDER.map(c => `${c} ${st.bonus[c] > 0 ? '+' : ''}${st.bonus[c]}`).join(', ')}${st.text ? `. ${st.text}` : ''}`, cls: 'tip-stage' })),
+    ].sort((a, b) => b.name.length - a.name.length)
+      .map(t => ({ ...t, re: new RegExp(esc(t.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g') }));
+  }
+  let html = esc(line);
+  const slots = [];
+  for (const t of tipTerms) {
+    html = html.replace(t.re, m => { slots.push(`<span class="tip ${t.cls}" tabindex="0" data-tip="${esc(t.tip)}">${m}</span>`); return `\u0000${slots.length - 1}\u0000`; });
+  }
+  return html.replace(/\u0000(\d+)\u0000/g, (_, i) => slots[i]);
+}
+
+// one floating tooltip for log terms (hover on desktop, tap or focus on touch screens)
+function showTip(el) {
+  const t = document.getElementById('tooltip');
+  t.textContent = el.dataset.tip; t.hidden = false;
+  const r = el.getBoundingClientRect(), w = Math.min(280, window.innerWidth - 16);
+  t.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  const h = t.offsetHeight;
+  t.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
+}
+const hideTip = () => { const t = document.getElementById('tooltip'); if (t) t.hidden = true; };
+document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('.tip'); if (el) showTip(el); });
+document.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('.tip')) hideTip(); });
+document.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('tip')) showTip(e.target); });
+document.addEventListener('focusout', hideTip);
+document.addEventListener('scroll', hideTip, true);
+
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.hidden = false;
@@ -104,8 +138,8 @@ function token(id, opts = {}) {
 // A fighter standing on a stage card: their image on a round base, like a figure on a stand.
 function figure(id, side) {
   const f = F(id);
-  return `<div class="figure ${side}" data-hasimg>${imgTag('fighters', id, 'fig-img')}<div class="fig-fallback">${esc(f.name)}</div>
-    <div class="base"><span class="plate"><b>${esc(f.name)}</b> ${chip(f.class)} ${f.power}</span></div></div>`;
+  return `<div class="figure ${side}" data-hasimg style="--cls:var(--${f.class})">${imgTag('fighters', id, 'fig-img')}<div class="fig-fallback">${esc(f.name)}</div>
+    <div class="base"><span class="plate"><b>${esc(f.name)}</b> ${f.power}</span></div><span class="fig-class">${f.class}</span></div>`;
 }
 function wheelSvg() {
   const order = []; let c = Object.keys(D.settings.classWheel)[0];
@@ -136,8 +170,23 @@ function bonusGrid(st) {
   return `<div class="bonuses">${Object.entries(st.bonus).map(([c, v]) => `<span>${c} <b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`).join('')}</div>`;
 }
 
+function notice(html) {
+  const n = document.getElementById('notice');
+  if (!n) return;
+  n.innerHTML = html; n.hidden = false;
+  clearTimeout(notice.t); notice.t = setTimeout(() => (n.hidden = true), 3000);
+}
+
 function playEvent(e) {
   if (!game) return;
+  if (e.type === 'launchStarted') {
+    const L = e.launch, tgt = game.field.find(x => x.uid === L.uid);
+    const where = tgt && tgt.stageId ? S(tgt.stageId).name : 'a face-down stage';
+    const occ = tgt && tgt.occupant ? (isMe(tgt.occupant.player) ? `your ${esc(F(tgt.occupant.fighterId).name)}` : `${esc(F(tgt.occupant.fighterId).name)}`) : null;
+    notice(isMe(L.player)
+      ? `You're launching <b>${esc(F(L.fighterId).name)}</b> at <b>${esc(where)}</b>${occ ? `, where ${occ} is standing` : ''}.`
+      : `<b>Incoming!</b> ${esc(game.players[L.player].name)} is launching <b>${esc(F(L.fighterId).name)}</b> at <b>${esc(where)}</b>${occ ? `, where ${occ} is standing` : ''}.`);
+  }
   if (e.type === 'landing') {
     const f = F(e.fighterId);
     lastLanding = { who: e.player, hit: e.hit, perfect: e.perfect, fighterId: e.fighterId, battle: e.battle };
@@ -224,21 +273,42 @@ function render() {
 }
 
 function renderHome() {
-  $app.innerHTML = `<div class="panel" style="max-width:560px">
-    <h2>Play SSBU Brawlers</h2>
-    <p class="muted">Launch fighters onto face-down stages and win 3 of them. New here? Read <a href="/how-to-play.html" target="_blank" rel="noopener">How to play</a>.</p>
-    <p><input id="name" placeholder="Your name" maxlength="20" style="width:100%"></p>
-    <label class="small row" style="gap:8px"><input type="checkbox" id="luck" style="min-height:0;width:18px;height:18px"> Luck mode (roll instead of the timing meter)</label>
-    <h3>Play vs CPU</h3>
-    <div class="row"><select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select><button id="cpu">Play vs CPU</button></div>
-    <h3>Play a friend</h3>
-    <div class="row"><button class="ghost" id="create">Create room</button><input id="code" placeholder="Code" maxlength="4" style="width:110px;text-transform:uppercase"><button class="ghost" id="join">Join</button></div>
-  </div>`;
+  // a fanned hand of stage cards and a strip of fighters for the hero
+  const showcase = ['battlefield', 'final-destination', 'temple'].map(id => S(id)).filter(Boolean);
+  const strip = [...D.fighters].sort(() => Math.random() - 0.5).slice(0, 14);
+  $app.innerHTML = `<section class="hero">
+      <div class="hero-strip" aria-hidden="true">${strip.map(f => imgTag('fighters', f.id, 'hero-fig')).join('')}</div>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <h1>SSBU <span>Brawlers</span></h1>
+          <p class="hero-sub">Launch your fighters onto face-down stage cards. When two land on the same card, the stage flips and they battle. First to win 3 stages takes the game.</p>
+          <div class="hero-points"><span>83 fighters</span><span>${D.stages.length} stage cards</span><span>${D.items.length} items</span><span>6-class wheel</span></div>
+        </div>
+        <div class="hero-cards" aria-hidden="true">${showcase.map((st, i) => `<div class="fan fan-${i}">${stageCard(st, { size: 'sm' })}</div>`).join('')}</div>
+      </div>
+    </section>
+    <section class="modes">
+      <div class="mode-name"><label for="name">Your name</label><input id="name" placeholder="Enter a name" maxlength="20">
+        <label class="small row" style="gap:8px;margin-top:8px"><input type="checkbox" id="luck" style="min-height:0;width:18px;height:18px"> Luck mode (roll instead of the timing meter)</label></div>
+      <div class="mode mode-cpu"><h2>Play vs CPU</h2><p class="muted">Practice against the computer.</p>
+        <div class="seg" role="radiogroup" aria-label="CPU difficulty">${['easy', 'normal', 'hard'].map(l => `<label><input type="radio" name="level" value="${l}" ${l === 'normal' ? 'checked' : ''}><span>${l[0].toUpperCase() + l.slice(1)}</span></label>`).join('')}</div>
+        <button id="cpu" class="big">Play vs CPU</button></div>
+      <div class="mode mode-friend"><h2>Play a friend</h2><p class="muted">Create a room and send the 4-letter code.</p>
+        <button id="create" class="big">Create room</button>
+        <div class="row" style="margin-top:10px"><input id="code" placeholder="Code" maxlength="4" style="width:110px;text-transform:uppercase"><button class="ghost" id="join">Join room</button></div></div>
+      <div class="mode mode-learn"><h2>New here?</h2><p class="muted">Learn the loadout, the launch meter, battles and the class wheel in a few minutes.</p>
+        <a class="btn big" href="/how-to-play.html" target="_blank" rel="noopener">How to play</a>
+        <button class="ghost" id="wheelHome" style="margin-top:10px">Class wheel</button></div>
+    </section>`;
   const val = id => document.getElementById(id).value;
   const luck = () => document.getElementById('luck').checked;
-  document.getElementById('cpu').onclick = () => socket.emit('createRoom', { name: val('name'), luckMode: luck(), vsCpu: true, cpuLevel: val('level') });
-  document.getElementById('create').onclick = () => socket.emit('createRoom', { name: val('name'), luckMode: luck() });
-  document.getElementById('join').onclick = () => socket.emit('joinRoom', { code: val('code'), name: val('name') });
+  const level = () => (document.querySelector('input[name=level]:checked') || {}).value || 'normal';
+  try { const n = localStorage.getItem('ssbuName'); if (n) document.getElementById('name').value = n; } catch {}
+  const name = () => { const n = val('name'); try { localStorage.setItem('ssbuName', n); } catch {} return n; };
+  document.getElementById('cpu').onclick = () => socket.emit('createRoom', { name: name(), luckMode: luck(), vsCpu: true, cpuLevel: level() });
+  document.getElementById('create').onclick = () => socket.emit('createRoom', { name: name(), luckMode: luck() });
+  document.getElementById('join').onclick = () => socket.emit('joinRoom', { code: val('code'), name: name() });
+  document.getElementById('wheelHome').onclick = showWheel;
 }
 
 function renderWaiting() {
@@ -314,7 +384,9 @@ function statusText() {
 function renderGame() {
   const g = game, you = g.you, opp = 1 - you, me = g.players[you], them = g.players[opp];
   const myTurn = g.current === you;
-  const pips = (n, side) => `<span class="pips" style="display:inline-flex;gap:5px;vertical-align:middle">${Array.from({ length: g.settings.winsNeeded }, (_, i) => `<span class="pip ${i < n ? 'on' : ''}" style="${i < n ? `background:var(--${side});border-color:var(--${side})` : ''}"></span>`).join('')}</span>`;
+  // fighter dots: one per fighter, filled while it's still in the game, empty once KO'd
+  const pips = (pl, side) => { const total = 3, alive = total - pl.fighters.defeated.length;
+    return `<span class="pips" title="${alive} of ${total} fighters left" style="display:inline-flex;gap:5px;vertical-align:middle">${Array.from({ length: total }, (_, i) => `<span class="pip ${i < alive ? 'on' : ''}" style="${i < alive ? `background:var(--${side});border-color:var(--${side})` : ''}"></span>`).join('')}</span>`; };
   const yoursToAct = (g.phase === 'turn' && myTurn) || (g.phase === 'launch' && g.launch.player === you) || (g.phase === 'battle' && g.battle.toAct === you) || (g.phase === 'reaction' && g.reaction.player === you) || (g.phase === 'refill' && g.refillBy === you);
   const ll = lastLanding;
   const usedPile = pl => `<div class="pile"><div class="label">Stages won<br><b>${pl.stages.won.length}</b> / ${g.settings.winsNeeded}</div><div class="minis">${pl.stages.won.map(id => stageCard(S(id), { size: 'mini' })).join('') || '<span class="small muted">none</span>'}</div></div>`;
@@ -322,7 +394,7 @@ function renderGame() {
 
   $app.innerHTML = `<div class="table"><div>
     <div class="side-strip them">
-      <div class="strip-row"><div class="who"><b style="color:var(--them)">${esc(them.name)}</b> ${pips(them.stages.won.length, 'them')}</div>
+      <div class="strip-row"><div class="who"><b style="color:var(--them)">${esc(them.name)}</b> ${pips(them, 'them')}</div>
         <div class="strip-row">${Array.from({ length: them.fighters.unusedCount }, () => '<div class="token hidden" title="Fighter in hand"></div>').join('')}
           ${them.fighters.resting.map(id => token(id, { side: 'them', out: true, label: 'RESTING' })).join('')}
           ${them.fighters.defeated.map(id => token(id, { side: 'them', out: true, label: 'KO' })).join('')}</div>
@@ -336,19 +408,19 @@ function renderGame() {
     </div>
 
     <div class="action">
-      <div class="status ${yoursToAct ? 'yours' : ''}" style="margin-top:0">${statusText()}</div>
-      ${ll ? `<div class="lastlaunch">Last launch: ${who(ll.who)} · ${esc(F(ll.fighterId).name)} <span class="res ${!ll.hit ? 'miss' : ll.perfect ? 'perfect' : 'hit'}">${!ll.hit ? 'MISSED' : ll.perfect ? 'PERFECT' : 'LANDED'}</span></div>` : ''}
+      ${g.phase === 'over' ? '' : `<div class="status ${yoursToAct ? 'yours' : ''}" style="margin-top:0">${statusText()}</div>`}
+      ${ll && g.phase !== 'over' ? `<div class="lastlaunch">Last launch: ${who(ll.who)} · ${esc(F(ll.fighterId).name)} <span class="res ${!ll.hit ? 'miss' : ll.perfect ? 'perfect' : 'hit'}">${!ll.hit ? 'MISSED' : ll.perfect ? 'PERFECT' : 'LANDED'}</span></div>` : ''}
       ${g.phase === 'launch' ? meterHtml() : ''}
       ${g.phase === 'battle' ? battleHtml() : ''}
       ${g.phase === 'reaction' && g.reaction.player === you ? `<div class="row" style="justify-content:center;margin-top:10px"><button id="pit">Play Pitfall</button><button class="ghost" id="nopit">Let it stand</button></div>` : ''}
       ${g.phase === 'turn' && myTurn ? turnControls() : ''}
       ${placing ? placeHtml() : ''}
-      ${g.phase === 'over' ? `<p style="text-align:center">${esc(g.endReason)}</p><div class="row" style="justify-content:center"><button id="rematch">Rematch</button></div>` : ''}
+      ${g.phase === 'over' ? statsHtml() : ''}
     </div>
 
     <div class="side-strip you">
       <div>
-        <div class="who" style="margin-bottom:8px"><b style="color:var(--you)">${esc(me.name)} (you)</b> ${pips(me.stages.won.length, 'you')}</div>
+        <div class="who" style="margin-bottom:8px"><b style="color:var(--you)">${esc(me.name)} (you)</b> ${pips(me, 'you')}</div>
         <div class="hand-row">${me.fighters.unused.map(id => token(id, { side: 'you', sel: ui.pickFighter === id, attrs: g.phase === 'turn' && myTurn ? `data-pick="${id}"` : '' })).join('')
           || (g.recalling && g.phase === 'turn' && myTurn
             ? g.field.filter(f => f.occupant && f.occupant.player === you).map(f => token(f.occupant.fighterId, { side: 'you', sel: ui.pickFighter === f.occupant.fighterId, attrs: `data-pick="${f.occupant.fighterId}"`, label: 'RECALL' })).join('')
@@ -365,9 +437,50 @@ function renderGame() {
     </div>
   </div><div>
     ${g.lastBattle ? lastBattleHtml(g.lastBattle) : ''}
-    <div class="panel"><h2>Log</h2><div class="log">${[...g.log].reverse().map(l => `<div>${esc(l)}</div>`).join('')}</div></div>
+    <div class="panel"><h2>Log</h2><p class="small muted" style="margin:-6px 0 6px">Hover or tap an item or stage for its effect.</p><div class="logwrap"><div class="log">${[...g.log].reverse().map(l => `<div>${logHtml(l)}</div>`).join('')}</div></div></div>
   </div></div>`;
   bindGame();
+}
+
+function statsHtml() {
+  const g = game, you = g.you, st = g.stats;
+  if (!st) return `<p style="text-align:center">${esc(g.endReason)}</p><div class="row" style="justify-content:center"><button id="rematch">Rematch</button></div>`;
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
+  const rows = [
+    ['Stages won', s => s.stagesWon],
+    ['Battles won', s => `${s.battlesWon} / ${s.battles}`],
+    ['Knockouts', s => s.kos],
+    ['Fighters lost', s => s.defeated],
+    ['Launches', s => s.launches],
+    ['Landing rate', s => pct(s.landed, s.launches)],
+    ['Perfect launches', s => s.perfect],
+    ['Misses', s => s.missed],
+    ['Auto-landed', s => s.auto],
+    ['Items used', s => s.itemsUsed],
+    ['Best battle total', s => s.bestTotal],
+    ['Total bonus Power earned', s => s.bonusTotal],
+  ];
+  const mvp = p => {
+    const fs = Object.entries(st[p].fighters);
+    if (!fs.length) return null;
+    fs.sort((a, b) => (b[1].wins * 3 + b[1].kos * 2 + b[1].landed) - (a[1].wins * 3 + a[1].kos * 2 + a[1].landed));
+    return fs[0];
+  };
+  const mvpCard = p => { const m = mvp(p); if (!m) return ''; const [id, x] = m;
+    return `<div class="mvp ${sideCls(p)}">${token(id, { side: sideCls(p) })}<div><div class="small muted">${p === you ? 'Your' : 'Their'} MVP</div><b>${esc(F(id).name)}</b><div class="small">${x.wins} battle win${x.wins === 1 ? '' : 's'} · ${x.kos} KO${x.kos === 1 ? '' : 's'} · landed ${x.landed}/${x.launches}</div></div></div>`; };
+  const title = g.winner === 'draw' ? 'Draw' : g.winner === you ? 'Victory!' : 'Defeat';
+  return `<div class="stats-screen">
+    <div class="stats-title ${g.winner === you ? 'win' : g.winner === 'draw' ? '' : 'lose'}">${title}</div>
+    <p class="muted" style="text-align:center;margin:0 0 12px">${esc(g.endReason)}</p>
+    <div class="mvps">${mvpCard(you)}${mvpCard(1 - you)}</div>
+    <div class="scroll"><table class="stats-table"><tr><th></th><th style="color:var(--you)">${esc(g.players[you].name)}</th><th style="color:var(--them)">${esc(g.players[1 - you].name)}</th></tr>
+      ${rows.map(([label, fn]) => `<tr><td>${label}</td><td>${fn(st[you])}</td><td>${fn(st[1 - you])}</td></tr>`).join('')}</table></div>
+    <h3>Fighters</h3>
+    <div class="scroll"><table class="stats-table"><tr><th>Fighter</th><th>Launches</th><th>Landed</th><th>Battles</th><th>Wins</th><th>KOs</th></tr>
+      ${[you, 1 - you].flatMap(p => st[p].roster.map(id => { const x = st[p].fighters[id] || { launches: 0, landed: 0, battles: 0, wins: 0, kos: 0 };
+        return `<tr><td><span style="color:var(--${sideCls(p) === 'you' ? 'you' : 'them'})">●</span> ${esc(F(id).name)}${g.players[p].fighters.defeated.includes(id) ? ' <span class="small muted">(KO)</span>' : ''}</td><td>${x.launches}</td><td>${x.landed}</td><td>${x.battles}</td><td>${x.wins}</td><td>${x.kos}</td></tr>`; })).join('')}</table></div>
+    <div class="row" style="justify-content:center;margin-top:14px"><button id="rematch">Rematch</button><button class="ghost" id="newGame">New game</button></div>
+  </div>`;
 }
 
 const seenSlots = new Set();
@@ -385,10 +498,12 @@ function fieldCard(f) {
   const inBattle = g.battle && g.battle.uid === f.uid;
   // during a battle both fighters stand on the card: defender on its spot, the attacker beside it
   const standing = inBattle
-    ? `<div class="standing duo">${figure(g.battle.fighters[g.battle.defender], sideCls(g.battle.defender))}<span class="vs-mark">VS</span><div class="arrive">${figure(g.battle.fighters[g.battle.attacker], sideCls(g.battle.attacker))}</div></div>`
+    ? `<div class="standing duo">${[you, 1 - you].map((p, i) => `${i ? '<span class="vs-mark">VS</span>' : ''}<div class="${p === g.battle.attacker ? 'arrive' : ''}">${figure(g.battle.fighters[p], sideCls(p))}</div>`).join('')}</div>`
     : f.occupant ? `<div class="standing ${arrive ? 'arrive' : ''}">${figure(f.occupant.fighterId, sideCls(f.occupant.player))}</div>
       <span class="owner-flag ${sideCls(f.occupant.player)}">${isMe(f.occupant.player) ? 'YOURS' : 'THEIRS'}</span>` : '';
-  const tag = g.battle && g.battle.uid === f.uid ? 'BATTLE' : g.launch && g.launch.uid === f.uid ? 'TARGET' : ui.pickSlot === f.uid ? 'SELECTED'
+  const tag = g.battle && g.battle.uid === f.uid ? 'BATTLE'
+    : g.launch && g.launch.uid === f.uid ? (isMe(g.launch.player) ? `YOUR TARGET · ${esc(F(g.launch.fighterId).name)}` : `INCOMING · ${esc(F(g.launch.fighterId).name)}`)
+    : ui.pickSlot === f.uid ? 'SELECTED'
     : st && !f.faceUp ? (isMe(f.placedBy) ? 'FACE DOWN · YOURS' : 'PEEKED') : '';
   return stageCard(st, {
     size: inBattle ? 'lg' : '', down: !st, flip, deal, tag, sel: ui.pickSlot === f.uid || ui.warpFrom === f.uid, target: isTarget, standing,
@@ -450,7 +565,11 @@ function lastBattleHtml(lb) {
 function meterHtml() {
   const L = game.launch;
   const mine = L.player === game.you;
-  return `<div style="margin-top:12px"><h2>${mine ? 'Launch!' : `${esc(game.players[L.player].name)} is launching ${esc(F(L.fighterId).name)}`}</h2><div class="meter" id="meter" tabindex="0" aria-label="Launch meter">
+  const tgt = game.field.find(x => x.uid === L.uid);
+  const tgtName = tgt && tgt.stageId ? S(tgt.stageId).name : 'a face-down stage';
+  const tgtWho = tgt && tgt.occupant ? ` (${isMe(tgt.occupant.player) ? 'your' : `${esc(game.players[tgt.occupant.player].name)}'s`} ${esc(F(tgt.occupant.fighterId).name)})` : ' (empty)';
+  return `<div style="margin-top:12px"><h2>${mine ? `Launch ${esc(F(L.fighterId).name)}!` : `${esc(game.players[L.player].name)} is launching ${esc(F(L.fighterId).name)}`}</h2>
+    <p class="target-line">Target: <b>${esc(tgtName)}</b>${tgtWho}</p><div class="meter" id="meter" tabindex="0" aria-label="Launch meter">
     <div class="zone" style="left:${(L.zoneCenter - L.zoneWidth / 2) * 100}%;width:${L.zoneWidth * 100}%"></div>
     <div class="perf" style="left:${(L.zoneCenter - L.perfectWidth / 2) * 100}%;width:${L.perfectWidth * 100}%"></div>
     <div class="marker" id="marker"></div><div class="timer" id="mtimer"></div></div>
@@ -506,6 +625,7 @@ function bindGame() {
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   const m = document.getElementById('meter'); if (m) m.onpointerdown = e => { e.preventDefault(); pressMeter(); };
   on('rematch', () => socket.emit('rematch'));
+  on('newGame', () => { try { localStorage.removeItem('ssbuSeat'); } catch {} location.reload(); });
   on('wheelBtn2', showWheel);
   on('pit', () => send({ type: 'pitfall', itemId: game.players[game.you].items.unused.find(id => I(id).effect === 'pitfall') }));
   on('nopit', () => send({ type: 'passReaction' }));

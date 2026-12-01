@@ -210,3 +210,57 @@ test('Town and City uses one of its two images for the whole game', () => {
   }
   assert.equal(seen.size, 2);
 });
+
+// put Player 2's fighter on stage 0 (forced to the given stage), then Player 1 attacks it
+function forcedBattle(stageId, attacker, defender) {
+  const g = setUp();
+  g.field[0].stageId = stageId;
+  g.field[0].occupant = { player: 1, fighterId: defender, order: 1 };
+  g.players[1].fighters.unused = g.players[1].fighters.unused.filter(f => f !== defender);
+  g.current = 0; g.phase = 'turn';
+  launch(g, attacker, g.field[0].uid, 'perfect');
+  while (g.phase === 'battle') g.act(g.battle.toAct, { type: 'battlePass' });
+  return g;
+}
+
+test("Dracula's Castle: double KO, nobody wins the stage", () => {
+  const g = forcedBattle('draculas-castle', 'mario', 'link');
+  assert.equal(g.lastBattle.doubleKO, true);
+  assert.ok(g.players[0].fighters.defeated.includes('mario'));
+  assert.ok(g.players[1].fighters.defeated.includes('link'));
+  assert.equal(g.players[0].stages.won.length + g.players[1].stages.won.length, 0);
+});
+
+test('Garreg Mach Monastery: printed Power does not count', () => {
+  const g = forcedBattle('garreg-mach-monastery', 'kirby', 'link');
+  const s = g.lastBattle.score;
+  // Kirby: Grappler +50 + Perfect 30 = 80. Link: Heavy 0 = 0.
+  assert.equal(s[0].total, 80);
+  assert.equal(s[1].total, 0);
+  assert.equal(g.lastBattle.winner, 0);
+});
+
+test('Midgar: the class wheel runs backwards', () => {
+  // Pit (Brawler) normally beats Luigi (Grappler); on Midgar Luigi gets the +100
+  const g = forcedBattle('midgar', 'luigi', 'pit');
+  assert.ok(g.lastBattle.score[0].lines.some(([l, v]) => l.startsWith('Reversed class advantage') && v === 100));
+  assert.ok(!g.lastBattle.score[1].lines.some(([l]) => l.includes('class advantage')));
+});
+
+test('Frigate Orpheon, Port Town and Kongo Jungle apply their bonuses', () => {
+  let g = forcedBattle('frigate-orpheon', 'mario', 'link'); // Mario 550 >= 500
+  assert.ok(g.lastBattle.score[0].lines.some(([, v]) => v === -100));
+  g = forcedBattle('port-town-aero-dive', 'mario', 'link');
+  assert.ok(g.lastBattle.score[0].lines.some(([l, v]) => l.includes('launched here') && v === 100));
+  g = forcedBattle('kongo-jungle', 'mario', 'link');
+  assert.ok(g.lastBattle.score[1].lines.some(([l, v]) => l.includes('here first') && v === 100));
+});
+
+test('stats are tracked and shown when the game ends', () => {
+  const g = forcedBattle('battlefield', 'mario', 'link');
+  assert.equal(g.players[0].stats.launches, 1);
+  assert.equal(g.players[0].stats.battles, 1);
+  g.players[0].stages.won = ['a', 'b', 'c']; g.events = []; g.checkWin();
+  const v = g.viewFor(0);
+  assert.ok(v.stats && v.stats[0].launches === 1 && v.stats[0].stagesWon === 3);
+});

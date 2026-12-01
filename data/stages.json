@@ -290,5 +290,110 @@
     },
     "effect": "noDefeat",
     "text": "The losing fighter isn't defeated. It goes back to its owner's unused pile."
+  },
+  {
+    "id": "frigate-orpheon",
+    "name": "Frigate Orpheon",
+    "frame": "Bronze",
+    "bonus": {
+      "Zoner": 100,
+      "Heavy": -50,
+      "Brawler": 50,
+      "Grappler": 150,
+      "Rushdown": 50,
+      "Swordie": 0
+    },
+    "effect": "highPowerPenalty",
+    "text": "A fighter with printed Power of 500 or more gets -100."
+  },
+  {
+    "id": "port-town-aero-dive",
+    "name": "Port Town Aero Dive",
+    "frame": "Bronze",
+    "bonus": {
+      "Zoner": 50,
+      "Heavy": 0,
+      "Brawler": -50,
+      "Grappler": 50,
+      "Rushdown": 150,
+      "Swordie": 100
+    },
+    "effect": "attackerBonus",
+    "text": "The fighter that launched gets +100."
+  },
+  {
+    "id": "kongo-jungle",
+    "name": "Kongo Jungle",
+    "frame": "Bronze",
+    "bonus": {
+      "Zoner": -50,
+      "Heavy": 150,
+      "Brawler": 100,
+      "Grappler": 50,
+      "Rushdown": 0,
+      "Swordie": 50
+    },
+    "effect": "defenderBonus",
+    "text": "The fighter that was already standing here gets +100."
+  },
+  {
+    "id": "halberd",
+    "name": "Halberd",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 50,
+      "Heavy": 50,
+      "Brawler": 100,
+      "Grappler": 0,
+      "Rushdown": 100,
+      "Swordie": 0
+    },
+    "effect": "allyBonus",
+    "text": "Each fighter gets +100 for every other fighter its owner has standing on the field."
+  },
+  {
+    "id": "midgar",
+    "name": "Midgar",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 0,
+      "Heavy": 100,
+      "Brawler": 50,
+      "Grappler": 100,
+      "Rushdown": 0,
+      "Swordie": 50
+    },
+    "effect": "reverseAdvantage",
+    "text": "The class wheel runs backwards: the class that would normally lose gets the +100."
+  },
+  {
+    "id": "garreg-mach-monastery",
+    "name": "Garreg Mach Monastery",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 100,
+      "Heavy": 0,
+      "Brawler": 50,
+      "Grappler": 50,
+      "Rushdown": 50,
+      "Swordie": 100
+    },
+    "effect": "noPrintedPower",
+    "text": "Printed Power doesn't count in this battle. Only bonuses decide it."
+  },
+  {
+    "id": "draculas-castle",
+    "name": "Dracula’s Castle",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 50,
+      "Heavy": 50,
+      "Brawler": 0,
+      "Grappler": 100,
+      "Rushdown": 100,
+      "Swordie": 0
+    },
+    "effect": "doubleKO",
+    "text": "Double KO: both fighters are defeated and nobody wins the stage. It leaves the field."
   }
 ]

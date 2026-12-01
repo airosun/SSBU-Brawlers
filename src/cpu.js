@@ -59,6 +59,9 @@ function buildLoadout(rng = Math.random, budget = SETTINGS.powerBudget) {
     if (st.effect === 'doubleStageBonus') v *= 2;
     if (st.effect === 'lowPowerBonus' || st.effect === 'lowerPowerBonus') v += lowCount * 80;
     if (st.effect === 'swapBonus') v = 150;
+    if (st.effect === 'highPowerPenalty') v -= team.filter(f => f.power >= 500).length * 80;
+    if (st.effect === 'noPrintedPower') v += lowCount * 60;
+    if (st.effect === 'doubleKO') v -= 150;
     return v;
   };
   const stages = ['Gold', 'Silver', 'Bronze'].map(frame => {

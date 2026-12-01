@@ -43,6 +43,7 @@ class Game {
       stages: { unused: [], won: [] },
       items: { unused: [], used: [] },
       peeks: {}, // field uid -> stage id this player has looked at
+      stats: { launches: 0, landed: 0, perfect: 0, missed: 0, auto: 0, battles: 0, battlesWon: 0, kos: 0, itemsUsed: 0, bestTotal: 0, bonusTotal: 0, fighters: {} },
       setupPlaced: false,
     }));
     this.field = []; // { uid, stageId, placedBy, faceUp, occupant: { player, fighterId, order } | null }
@@ -76,6 +77,11 @@ class Game {
   }
   recalling(p) { return this.players[p].fighters.unused.length === 0; }
   legalTargets(p) { return this.field.filter(f => !(f.occupant && f.occupant.player === p)); }
+
+  fstat(p, fighterId) {
+    const f = this.players[p].stats.fighters;
+    return (f[fighterId] = f[fighterId] || { launches: 0, landed: 0, battles: 0, wins: 0, kos: 0 });
+  }
 
   // ---------- entry point ----------
   act(p, action) {
@@ -221,6 +227,7 @@ class Game {
     if (IT[itemId].timing !== timing) fail(`${IT[itemId].name} can't be played now.`);
     pl.items.unused = pl.items.unused.filter(id => id !== itemId);
     pl.items.used.push(itemId);
+    pl.stats.itemsUsed++;
     return IT[itemId];
   }
 
@@ -269,6 +276,8 @@ class Game {
     }
     const L = this.s.launch;
     const occupied = !!slot.occupant;
+    this.players[p].stats.launches++;
+    this.fstat(p, fighterId).launches++;
     this.passStreak = 0;
     this.launch = { player: p, fighterId, uid, occupied, recalledFrom };
     this.say(`${this.name(p)} launches ${F[fighterId].name} at ${occupied ? `${F[slot.occupant.fighterId].name}'s stage` : 'an empty stage'}.`);
@@ -338,8 +347,10 @@ class Game {
     this.phase = 'turn';
     const pl0 = this.players[p];
     this.events.push({ type: 'landing', player: p, fighterId, uid, hit, perfect, note: note || null, guaranteed: guaranteed || null, battle: hit && !!slot.occupant });
-    if (guaranteed) this.say(guaranteed);
+    if (guaranteed) { this.say(guaranteed); pl0.stats.auto++; }
+    if (hit) { pl0.stats.landed++; this.fstat(p, fighterId).landed++; if (perfect) pl0.stats.perfect++; }
     if (!hit) {
+      pl0.stats.missed++;
       // a missed fighter rests: out of the hand until the hand is empty
       pl0.fighters.unused = pl0.fighters.unused.filter(id => id !== fighterId);
       pl0.fighters.resting.push(fighterId);
@@ -496,12 +507,15 @@ class Game {
       const opp = F[b.fighters[q]];
       const myClass = this.classOf(p);
       const oppClass = this.classOf(q);
-      const lines = [[`${me.name} printed Power`, me.power]];
-      // class advantage
+      const lines = stage.effect === 'noPrintedPower'
+        ? [[`${me.name} printed Power (doesn't count here)`, 0]]
+        : [[`${me.name} printed Power`, me.power]];
+      // class advantage (Midgar runs the wheel backwards)
       let adv = stage.effect === 'noClassAdvantage' ? 0 : stage.effect === 'doubleClassAdvantage' ? 2 * this.s.classAdvantage : this.s.classAdvantage;
-      if (this.s.classWheel[myClass] === oppClass && adv > 0) {
+      const beats = stage.effect === 'reverseAdvantage' ? this.s.classWheel[oppClass] === myClass : this.s.classWheel[myClass] === oppClass;
+      if (beats && adv > 0) {
         if (this.active(q, 'cancelAdvantage').length) lines.push(['Class advantage (cancelled by Franklin Badge)', 0]);
-        else lines.push([`Class advantage (${myClass} beats ${oppClass})`, adv]);
+        else lines.push([stage.effect === 'reverseAdvantage' ? `Reversed class advantage (${myClass} over ${oppClass})` : `Class advantage (${myClass} beats ${oppClass})`, adv]);
       }
       if (p === b.attacker && b.perfect) lines.push(['Perfect launch', this.s.perfectBonus]);
       // stage bonus
@@ -512,6 +526,13 @@ class Game {
       if (stage.effect === 'lowerPowerBonus' && me.power < opp.power) lines.push([`${stage.name}: lower printed Power`, 100]);
       if (stage.effect === 'lowPowerBonus' && me.power <= 450) lines.push([`${stage.name}: printed Power 450 or less`, 100]);
       if (stage.effect === 'comebackBonus' && this.wins(p) < this.wins(q)) lines.push([`${stage.name}: fewer stages won`, 100]);
+      if (stage.effect === 'highPowerPenalty' && me.power >= 500) lines.push([`${stage.name}: printed Power 500 or more`, -100]);
+      if (stage.effect === 'attackerBonus' && p === b.attacker) lines.push([`${stage.name}: launched here`, 100]);
+      if (stage.effect === 'defenderBonus' && p === b.defender) lines.push([`${stage.name}: was here first`, 100]);
+      if (stage.effect === 'allyBonus') {
+        const allies = this.onField(p).filter(f => f.uid !== b.uid).length;
+        if (allies) lines.push([`${stage.name}: ${allies} ally${allies > 1 ? ' fighters' : ''} on the field`, 100 * allies]);
+      }
       // items
       for (const rec of b.played[p]) {
         const it = IT[rec.itemId];
@@ -535,6 +556,14 @@ class Game {
     const stage = ST[b.stageId];
     const score = this.scoreBattle();
     const [ta, td] = [score[b.attacker].total, score[b.defender].total];
+    for (const p of [b.attacker, b.defender]) {
+      const st = this.players[p].stats;
+      st.battles++;
+      this.fstat(p, b.fighters[p]).battles++;
+      st.bestTotal = Math.max(st.bestTotal, score[p].total);
+      st.bonusTotal += score[p].total - (stage.effect === 'noPrintedPower' ? 0 : F[b.fighters[p]].power);
+    }
+    if (stage.effect === 'doubleKO') return this.resolveDoubleKO(score);
     let winner;
     if (ta === td) winner = b.defender; // the fighter that was there first
     else if (stage.effect === 'lowerWins') winner = ta < td ? b.attacker : b.defender;
@@ -543,6 +572,9 @@ class Game {
     const slot = this.slot(b.uid);
     const wf = b.fighters[winner];
     const lf = b.fighters[loser];
+    this.players[winner].stats.battlesWon++;
+    this.fstat(winner, wf).wins++;
+    if (stage.effect !== 'noDefeat') { this.players[winner].stats.kos++; this.fstat(winner, wf).kos++; }
     this.players[winner].fighters.unused.push(wf);
     if (stage.effect === 'noDefeat') {
       this.players[loser].fighters.unused.push(lf);
@@ -571,6 +603,31 @@ class Game {
     // refill the field to 2 stages
     if (this.field.length < 2) {
       const by = [loser, winner].find(p => this.players[p].stages.unused.length > 0);
+      if (by !== undefined) {
+        this.phase = 'refill';
+        this.refillBy = by;
+        this.say(`${this.name(by)} places a new stage.`);
+        return;
+      }
+    }
+    this.endTurn();
+  }
+
+  // Dracula's Castle: both fighters are defeated and nobody takes the stage.
+  resolveDoubleKO(score) {
+    const b = this.battle;
+    const stage = ST[b.stageId];
+    for (const p of [0, 1]) this.players[p].fighters.defeated.push(b.fighters[p]);
+    this.field = this.field.filter(f => f.uid !== b.uid);
+    for (const pl of this.players) delete pl.peeks[b.uid];
+    this.say(`Double KO on ${stage.name}! ${F[b.fighters[0]].name} and ${F[b.fighters[1]].name} are both defeated, and nobody wins the stage.`);
+    const result = { winner: null, loser: null, doubleKO: true, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: true, stolen: null };
+    this.events.push({ type: 'battleResult', ...result });
+    this.lastBattle = result;
+    this.battle = null;
+    this.phase = 'turn';
+    if (this.field.length < 2) {
+      const by = [b.defender, b.attacker].find(p => this.players[p].stages.unused.length > 0);
       if (by !== undefined) {
         this.phase = 'refill';
         this.refillBy = by;
@@ -632,6 +689,7 @@ class Game {
       },
       recalling: this.phase !== 'loadout' && this.players[viewer] ? this.recalling(viewer) : false,
       lastBattle: this.lastBattle || null,
+      stats: this.phase === 'over' ? this.players.map(pl => ({ ...pl.stats, stagesWon: pl.stages.won.length, defeated: pl.fighters.defeated.length, roster: pl.loadout ? pl.loadout.fighters : [] })) : null,
       log: this.log.slice(-40),
     };
   }
