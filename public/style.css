@@ -208,3 +208,52 @@ tr.total td{font-weight:700;border-top:1px solid rgba(255,255,255,.3)}
 @keyframes dealbottom{0%{transform:translateY(140px) rotate(10deg);opacity:0}100%{transform:none;opacity:1}}
 @keyframes land{0%{transform:translate(-50%,-120%) scale(.7);opacity:0}70%{transform:translate(-50%,4%) scale(1.05);opacity:1}100%{transform:translateX(-50%) scale(1)}}
 .scard:has(.standing) .back .seal{opacity:.2}
+
+/* ===== Images, figures, sorting, class wheel, live battle bonuses ===== */
+.token{position:relative;overflow:hidden}
+.token .portrait{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;opacity:.55}
+.token .nm,.token .chip,.token .pw{position:relative;z-index:1;text-shadow:0 1px 3px #000}
+.token .tlabel{position:relative;z-index:1;font-size:10px;font-weight:900;background:var(--accent);color:#2a1600;border-radius:4px;padding:0 4px;margin-top:2px}
+.token.hidden .portrait{display:none}
+.fcard{display:flex;gap:10px;align-items:center}
+.fcard .thumb{width:54px;height:54px;object-fit:contain;flex:none;background:radial-gradient(circle,#4a2a2c,#1b0b0c 70%);border-radius:50%}
+.icard{position:relative}
+.icard .iimg{float:right;width:40px;height:40px;object-fit:contain;margin:0 0 4px 6px}
+button.icard{cursor:pointer;font:inherit}
+.icard.sel{box-shadow:0 0 0 3px var(--accent)}
+.fx .fximg{width:96px;height:96px;object-fit:contain;display:block;margin:4px auto}
+.scard .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* figure standing on a card: image on a round base */
+.figure{position:relative;width:calc(var(--w)*.7);display:flex;flex-direction:column;align-items:center}
+.figure .fig-img{position:relative;z-index:2;width:100%;height:calc(var(--w)*.62);object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 6px 6px rgba(0,0,0,.6));margin-bottom:calc(var(--w)*-.07)}
+.figure .fig-fallback{display:none}
+.figure.noimg .fig-fallback{display:grid;place-items:center;width:calc(var(--w)*.42);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a2a2c,#1b0b0c 70%);font-weight:800;font-size:calc(var(--w)*.06);text-align:center;padding:6px;margin-bottom:calc(var(--w)*-.04);position:relative;z-index:2}
+.figure .base{position:relative;z-index:1;width:100%;height:calc(var(--w)*.2);border-radius:50%;display:grid;place-items:center;
+  box-shadow:0 6px 12px rgba(0,0,0,.6),inset 0 -6px 0 rgba(0,0,0,.35),inset 0 4px 0 rgba(255,255,255,.35)}
+.figure.you .base{background:radial-gradient(ellipse at 50% 35%,#7cc4ff,#1f6fb8 70%)}
+.figure.them .base{background:radial-gradient(ellipse at 50% 35%,#ff9a9a,#b8323a 70%)}
+.figure .plate{font-size:calc(var(--w)*.044);white-space:nowrap;color:#fff;text-shadow:0 1px 2px #000;padding-top:2px}
+.figure .plate .chip{font-size:calc(var(--w)*.038);padding:0 4px}
+.standing{top:9%}
+.standing .bar{margin-top:4px}
+
+/* class wheel modal */
+.modal{position:fixed;inset:0;z-index:40;background:rgba(10,3,5,.7);display:grid;place-items:center;padding:16px}
+.modal[hidden]{display:none}
+.modal-card{background:var(--panel);border-radius:16px;padding:18px;max-width:440px;width:100%;text-align:center}
+
+/* live battle bonuses */
+.fighter.leading{box-shadow:0 0 0 3px var(--accent)}
+table.live{margin-top:8px;font-size:13px}
+table.live td{padding:3px 2px}
+tr.newline td{animation:linein .6s ease-out}
+.rlines{margin:6px 0;text-align:left;font-size:13px}
+.rline{display:flex;justify-content:space-between;gap:8px;opacity:0;animation:rlinein .35s ease-out forwards}
+.result .total{opacity:0;animation:rlinein .4s ease-out forwards}
+.result .wtag{opacity:0;animation:rlinein .4s ease-out forwards}
+.result .loser{animation:ko 1.4s ease-in forwards;animation-delay:var(--ko-delay,.5s)}
+@keyframes linein{0%{background:rgba(255,210,63,.45);transform:translateX(-8px)}100%{background:transparent;transform:none}}
+@keyframes rlinein{0%{opacity:0;transform:translateY(6px)}100%{opacity:1;transform:none}}
+.owner-flag{position:absolute;top:-12px;right:12px;z-index:3;font-size:12px;font-weight:900;padding:2px 8px;border-radius:6px}
+.owner-flag.you{background:var(--you);color:#001a33}.owner-flag.them{background:var(--them);color:#330000}

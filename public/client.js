@@ -7,7 +7,8 @@ const $fx = document.getElementById('fx');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let D = null; // game data from /api/data
 let lobby = null, game = null;
-let ui = { fighters: [], stages: {}, items: {}, search: '', pickFighter: null, pickSlot: null, warpFrom: null, mode: null };
+let ui = { fighters: [], stages: {}, items: {}, search: '', sort: 'name', pickFighter: null, pickSlot: null, warpFrom: null, mode: null };
+const seenLines = new Set(); // battle bonus lines already shown, so only new ones animate
 let meter = null; // running launch animation
 let lastLanding = null; // { who, hit, perfect, fighterId, battle }
 const seenFaceUp = new Set();
@@ -64,7 +65,7 @@ function stageCard(st, opts = {}) {
   const cls = ['scard', opts.size || '', opts.down ? 'down' : '', opts.flip ? 'flip' : '', opts.deal ? `deal-${opts.deal}` : '', opts.sel ? 'sel' : '', opts.target ? 'target' : '', opts.attrs ? 'clickable' : ''].join(' ');
   const front = st ? `<div class="face front ${st.frame}">
       <div class="title"><span class="nm">${esc(st.name)}</span><span class="fr">${st.frame}</span></div>
-      <div class="art">${cardArt(st)}</div>
+      <div class="art">${cardArt(st)}<img src="/images/stages/${st.id}.png" alt="" loading="lazy" onerror="this.remove()"></div>
       <div class="stats">${CLASS_ORDER.map(c => { const v = st.bonus[c]; return `<span><span><i style="background:var(--${c})"></i>${c}</span><b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`; }).join('')}</div>
       ${st.text ? `<div class="rule">${esc(st.text)}</div>` : ''}
     </div>` : '<div class="face front Silver"></div>';
@@ -72,11 +73,44 @@ function stageCard(st, opts = {}) {
   const el = opts.attrs ? 'button' : 'div';
   return `<${el} class="${cls}" ${opts.attrs || ''} ${opts.label ? `aria-label="${esc(opts.label)}"` : ''}>${tagName}<div class="inner">${front}<div class="face back"><div class="seal">SB</div></div></div>${opts.standing || ''}</${el}>`;
 }
+// Images live in /images/fighters, /images/stages and /images/items, named by id (e.g. mario.png).
+// A missing image simply falls back to the text design.
+const imgTag = (folder, id, cls = '') => `<img class="${cls}" src="/images/${folder}/${id}.png" alt="" loading="lazy" onerror="this.closest('[data-hasimg]')?.classList.add('noimg');this.remove()">`;
 function token(id, opts = {}) {
   const f = F(id);
   const el = opts.attrs ? 'button' : 'div';
-  return `<${el} class="token ${opts.side || ''} ${opts.sel ? 'sel' : ''} ${opts.out ? 'out' : ''}" style="--c:var(--${f.class})" ${opts.attrs || ''}><span class="nm">${esc(f.name)}</span>${chip(f.class)}<span class="pw">${f.power}</span></${el}>`;
+  return `<${el} class="token ${opts.side || ''} ${opts.sel ? 'sel' : ''} ${opts.out ? 'out' : ''}" data-hasimg style="--c:var(--${f.class})" ${opts.attrs || ''}>${imgTag('fighters', id, 'portrait')}<span class="nm">${esc(f.name)}</span>${chip(f.class)}<span class="pw">${f.power}</span>${opts.label ? `<span class="tlabel">${opts.label}</span>` : ''}</${el}>`;
 }
+// A fighter standing on a stage card: their image on a round base, like a figure on a stand.
+function figure(id, side) {
+  const f = F(id);
+  return `<div class="figure ${side}" data-hasimg>${imgTag('fighters', id, 'fig-img')}<div class="fig-fallback">${esc(f.name)}</div>
+    <div class="base"><span class="plate"><b>${esc(f.name)}</b> ${chip(f.class)} ${f.power}</span></div></div>`;
+}
+function wheelSvg() {
+  const order = []; let c = Object.keys(D.settings.classWheel)[0];
+  for (let i = 0; i < 6; i++) { order.push(c); c = D.settings.classWheel[c]; }
+  const R = 120, cx = 170, cy = 160;
+  const pos = order.map((cl, i) => { const a = -Math.PI / 2 + (i * Math.PI * 2) / 6; return { cl, x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }; });
+  const arrows = pos.map((p, i) => {
+    const q = pos[(i + 1) % 6];
+    const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    return `<line x1="${p.x + ux * 42}" y1="${p.y + uy * 42}" x2="${q.x - ux * 46}" y2="${q.y - uy * 46}" stroke="#d9b0b6" stroke-width="3" marker-end="url(#wa)"/>`;
+  }).join('');
+  const nodes = pos.map(p => `<g><circle cx="${p.x}" cy="${p.y}" r="38" fill="var(--${p.cl})"/><text x="${p.x}" y="${p.y + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${p.cl}</text></g>`).join('');
+  return `<svg viewBox="0 0 340 320" width="100%" style="max-width:380px" role="img" aria-label="Class wheel: each class beats the next one clockwise">
+    <defs><marker id="wa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9b0b6"/></marker></defs>
+    ${arrows}${nodes}<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" fill="#d9b0b6">arrow points to</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="13" fill="#d9b0b6">the class it beats</text></svg>`;
+}
+function showWheel() {
+  const m = document.getElementById('modal');
+  m.innerHTML = `<div class="modal-card" role="dialog" aria-label="Class wheel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Class wheel</h2><button class="ghost" id="closeWheel">Close</button></div>
+    ${wheelSvg()}<p class="small">If your fighter's class beats your opponent's, it gets <b>+${D.settings.classAdvantage}</b> in the battle. Every other matchup is even.</p></div>`;
+  m.hidden = false;
+  document.getElementById('closeWheel').onclick = () => (m.hidden = true);
+  m.onclick = e => { if (e.target === m) m.hidden = true; };
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = document.getElementById('modal'); if (m) m.hidden = true; } });
 
 function bonusGrid(st) {
   return `<div class="bonuses">${Object.entries(st.bonus).map(([c, v]) => `<span>${c} <b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`).join('')}</div>`;
@@ -102,21 +136,23 @@ function playEvent(e) {
     const it = I(e.itemId);
     const extra = e.cancelledItemId ? `<p><b>Cancels ${esc(I(e.cancelledItemId).name)}!</b></p>` : e.chosenClass ? `<p><b>Now counts as ${esc(e.chosenClass)}.</b></p>` : '';
     fx(`<div class="fxcard ${isMe(e.player) ? 'fromleft' : 'fromright'} color-${it.color}"><div class="small muted">${who(e.player)} used an item</div>
-      <div class="fxbig" style="font-size:clamp(28px,5vw,44px)">${esc(it.name)}</div><p>${esc(it.text)}</p>${extra}</div>`, 1400);
+      <div data-hasimg>${imgTag('items', it.id, 'fximg')}</div><div class="fxbig" style="font-size:clamp(28px,5vw,44px)">${esc(it.name)}</div><p>${esc(it.text)}</p>${extra}</div>`, 1400);
   }
   if (e.type === 'battleResult') {
     const st = S(e.stageId);
     const card = p => {
       const f = F(e.fighters[p]);
       const win = p === e.winner;
-      return `<div class="fighter ${sideCls(p)} ${win ? 'winner' : 'loser'}"><div class="small"><b>${who(p)}</b></div><div class="fname">${esc(f.name)}</div>${chip(f.class)}
-        <div class="total">${e.score[p].total}</div>${win ? '<div><b>Wins the stage</b></div>' : `<div class="stamp">${e.defeated ? 'KO!' : 'RETREAT'}</div>`}</div>`;
+      const lines = e.score[p].lines.map(([l, v], i) => `<div class="rline" style="animation-delay:${0.15 + i * 0.25}s"><span>${esc(l)}</span><b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></div>`).join('');
+      const delay = 0.2 + e.score[p].lines.length * 0.25;
+      return `<div class="fighter ${sideCls(p)} ${win ? 'winner' : 'loser'}" style="--ko-delay:${delay + 0.3}s"><div class="small"><b>${who(p)}</b></div><div class="fname">${esc(f.name)}</div>${chip(f.class)}
+        <div class="rlines">${lines}</div><div class="total" style="animation-delay:${delay}s">${e.score[p].total}</div>${win ? `<div class="wtag" style="animation-delay:${delay + 0.3}s"><b>Wins the stage</b></div>` : `<div class="stamp" style="animation-delay:${delay + 0.4}s">${e.defeated ? 'KO!' : 'RETREAT'}</div>`}</div>`;
     };
     const order = [game.you, 1 - game.you];
     fx(`<div class="fxcard pop"><div class="small muted">${esc(st.name)}${st.effect === 'lowerWins' ? ' · lower total wins' : ''}</div>
       <div class="fxbig" style="font-size:clamp(26px,5vw,40px);color:${isMe(e.winner) ? 'var(--ok)' : 'var(--bad)'}">${isMe(e.winner) ? 'You win the battle!' : `${esc(game.players[e.winner].name)} wins the battle`}</div>
       <div class="result">${order.map(card).join('')}</div>
-      <p class="small">${esc(F(e.fighters[e.loser]).name)} ${e.defeated ? 'is defeated and out of the game.' : "isn't defeated and goes back to its owner's hand."}${e.stolen ? ` ${who(e.winner)} took ${esc(I(e.stolen).name)}!` : ''}</p></div>`, 2800);
+      <p class="small">${esc(F(e.fighters[e.loser]).name)} ${e.defeated ? 'is defeated and out of the game.' : "isn't defeated and goes back to its owner's hand."}${e.stolen ? ` ${who(e.winner)} took ${esc(I(e.stolen).name)}!` : ''}</p></div>`, 2600 + 250 * Math.max(...Object.values(e.score).map(x => x.lines.length)));
   }
   if (e.type === 'gameOver') {
     const win = e.winner === game.you;
@@ -157,6 +193,7 @@ function render() {
   document.getElementById('roomInfo').innerHTML = lobby ? (lobby.cpuLevel ? `vs ${esc(lobby.seats[1].name)} · <a href="#" id="leave" style="color:inherit">Leave</a>` : `Room ${esc(lobby.code)}`) : '';
   const leave = document.getElementById('leave');
   if (leave) leave.onclick = e => { e.preventDefault(); try { localStorage.removeItem('ssbuSeat'); } catch {} location.reload(); };
+  const wl = document.getElementById('wheelLink'); if (wl) wl.onclick = e => { e.preventDefault(); showWheel(); };
   if (!lobby) return renderHome();
   if (!game) return renderWaiting();
   const me = game.players[game.you];
@@ -192,26 +229,30 @@ function renderLoadout() {
   const budget = game.settings.powerBudget;
   const power = ui.fighters.reduce((s, id) => s + F(id).power, 0);
   const q = ui.search.toLowerCase();
-  const list = D.fighters.filter(f => !q || f.name.toLowerCase().includes(q) || f.class.toLowerCase().includes(q) || f.series.toLowerCase().includes(q));
+  const numKey = f => parseFloat(String(f.num).replace('ε', '.5')) || 999;
+  const sorters = { name: (a, b) => a.name.localeCompare(b.name), id: (a, b) => numKey(a) - numKey(b), power: (a, b) => b.power - a.power || a.name.localeCompare(b.name) };
+  const list = D.fighters.filter(f => !q || f.name.toLowerCase().includes(q) || f.class.toLowerCase().includes(q) || f.series.toLowerCase().includes(q)).sort(sorters[ui.sort]);
   const ready = ui.fighters.length === 3 && power <= budget && Object.keys(ui.stages).length === 3 && Object.keys(ui.items).length === 3;
   const frames = ['Gold', 'Silver', 'Bronze'], colors = ['Red', 'Blue', 'Green'];
   $app.innerHTML = `<div class="panel">
     <h2>Build your loadout</h2>
     <p class="muted">Pick 3 fighters with ${budget} Power or less in total, 1 stage of each frame and 1 item of each color.</p>
-    <div class="row" style="justify-content:space-between"><strong>${power} / ${budget} Power</strong><button id="lock" ${ready ? '' : 'disabled'}>Lock in</button></div>
+    <div class="row" style="justify-content:space-between"><strong>${power} / ${budget} Power</strong><div class="row"><button class="ghost" id="random">Random team</button><button class="ghost" id="wheelBtn">Class wheel</button><button id="lock" ${ready ? '' : 'disabled'}>Lock in</button></div></div>
     <div class="budget ${power > budget ? 'over' : ''}"><i style="width:${Math.min(100, (power / budget) * 100)}%"></i></div>
     <p class="small">Chosen: ${ui.fighters.map(id => esc(F(id).name)).join(', ') || 'none yet'}</p>
   </div>
-  <div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Fighters</h2><input id="search" placeholder="Search name, class or series" value="${esc(ui.search)}"></div>
+  <div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Fighters</h2><div class="row">
+    <label class="small">Sort by <select id="sort"><option value="name" ${ui.sort === 'name' ? 'selected' : ''}>Name</option><option value="id" ${ui.sort === 'id' ? 'selected' : ''}>Fighter number</option><option value="power" ${ui.sort === 'power' ? 'selected' : ''}>Power</option></select></label>
+    <input id="search" placeholder="Search name, class or series" value="${esc(ui.search)}"></div></div>
     <div class="grid" style="margin-top:10px">${list.map(f => {
       const sel = ui.fighters.includes(f.id);
       const tooMuch = !sel && (ui.fighters.length >= 3 || power + f.power > budget);
-      return `<button class="card ${sel ? 'sel' : ''} ${tooMuch ? 'dim' : ''}" data-f="${f.id}"><b>${esc(f.name)}</b>${chip(f.class)}<span class="small">${f.tier} · ${f.power}</span></button>`;
+      return `<button class="card fcard ${sel ? 'sel' : ''} ${tooMuch ? 'dim' : ''}" data-f="${f.id}" data-hasimg>${imgTag('fighters', f.id, 'thumb')}<span><b>${esc(f.name)}</b>${chip(f.class)}<span class="small">#${esc(f.num)} · ${f.power}</span></span></button>`;
     }).join('')}</div></div>
   <div class="panel"><h2>Stages</h2>${frames.map(fr => `<h3>${fr}</h3><div class="hand-row">${D.stages.filter(s => s.frame === fr).map(s =>
     stageCard(s, { size: 'sm', sel: ui.stages[fr] === s.id, attrs: `data-s="${s.id}" data-fr="${fr}"`, label: s.name })).join('')}</div>`).join('')}</div>
-  <div class="panel"><h2>Items</h2>${colors.map(c => `<h3>${c}</h3><div class="grid">${D.items.filter(i => i.color === c).map(i =>
-    `<button class="card ${ui.items[c] === i.id ? 'sel' : ''}" data-i="${i.id}" data-c="${c}"><b>${esc(i.name)}</b><span class="small muted">${esc(i.text)}</span></button>`).join('')}</div>`).join('')}</div>`;
+  <div class="panel"><h2>Items</h2>${colors.map(c => `<h3>${c}</h3><div class="hand-row">${D.items.filter(i => i.color === c).map(i =>
+    `<button class="icard ${i.color} ${ui.items[c] === i.id ? 'sel' : ''}" data-i="${i.id}" data-c="${c}">${imgTag('items', i.id, 'iimg')}<b>${esc(i.name)}</b><span>${esc(i.text)}</span></button>`).join('')}</div>`).join('')}</div>`;
   const s = document.getElementById('search');
   s.oninput = () => { ui.search = s.value; render(); const el = document.getElementById('search'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); };
   $app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
@@ -223,6 +264,14 @@ function renderLoadout() {
   $app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { ui.stages[b.dataset.fr] = b.dataset.s; render(); });
   $app.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { ui.items[b.dataset.c] = b.dataset.i; render(); });
   document.getElementById('lock').onclick = () => send({ type: 'loadout', fighters: ui.fighters, stages: Object.values(ui.stages), items: Object.values(ui.items) });
+  document.getElementById('sort').onchange = e => { ui.sort = e.target.value; render(); };
+  document.getElementById('wheelBtn').onclick = showWheel;
+  document.getElementById('random').onclick = () => socket.emit('randomTeam', null, l => {
+    ui.fighters = l.fighters;
+    ui.stages = Object.fromEntries(l.stages.map(id => [S(id).frame, id]));
+    ui.items = Object.fromEntries(l.items.map(id => [I(id).color, id]));
+    render();
+  });
 }
 
 function statusText() {
@@ -231,6 +280,7 @@ function statusText() {
   if (g.phase === 'loadout') return 'Waiting for your opponent to lock in…';
   if (g.phase === 'setup') return g.players[you].setupPlaced ? 'Waiting for your opponent to place a stage…' : 'Place 1 stage face down to build the field.';
   if (g.phase === 'refill') return g.refillBy === you ? 'Place a new stage on the field.' : `${esc(them.name)} is placing a new stage…`;
+  if (g.phase === 'turn' && myTurn && g.recalling && !ui.pickFighter) return 'Your hand is empty: recall one of your standing fighters and launch it.';
   if (g.phase === 'turn') return myTurn ? (ui.pickFighter && ui.pickSlot ? 'Press Space (or Launch) to start the meter.' : !ui.pickFighter ? 'Your turn: pick a fighter from your hand.' : 'Now pick a stage on the field.') : `${esc(them.name)}'s turn…`;
   if (g.phase === 'launch') return g.launch.player === you ? 'Press Space, click or tap to stop in the yellow zone!' : `${esc(them.name)} is launching…`;
   if (g.phase === 'reaction') return g.reaction.player === you ? 'Your opponent landed. Play Pitfall to send them back?' : 'Your opponent is deciding whether to react…';
@@ -276,10 +326,13 @@ function renderGame() {
     <div class="side-strip you">
       <div>
         <div class="who" style="margin-bottom:8px"><b style="color:var(--you)">${esc(me.name)} (you)</b> ${pips(me.stages.won.length, 'you')}</div>
-        <div class="hand-row">${me.fighters.unused.map(id => token(id, { side: 'you', sel: ui.pickFighter === id, attrs: g.phase === 'turn' && myTurn ? `data-pick="${id}"` : '' })).join('') || '<span class="small muted">No fighters in hand. Yours are on the field or defeated.</span>'}
+        <div class="hand-row">${me.fighters.unused.map(id => token(id, { side: 'you', sel: ui.pickFighter === id, attrs: g.phase === 'turn' && myTurn ? `data-pick="${id}"` : '' })).join('')
+          || (g.recalling && g.phase === 'turn' && myTurn
+            ? g.field.filter(f => f.occupant && f.occupant.player === you).map(f => token(f.occupant.fighterId, { side: 'you', sel: ui.pickFighter === f.occupant.fighterId, attrs: `data-pick="${f.occupant.fighterId}"`, label: 'RECALL' })).join('')
+            : '<span class="small muted">No fighters in hand. Yours are on the field or defeated.</span>')}
           ${me.fighters.defeated.map(id => token(id, { side: 'you', out: true })).join('')}</div>
         <h3>Items</h3>
-        <div class="hand-row">${me.items.unused.map(id => { const it = I(id); return `<div class="icard ${it.color}"><b>${esc(it.name)}</b><span>${esc(it.text)}</span></div>`; }).join('') || '<span class="small muted">No items left</span>'}</div>
+        <div class="hand-row">${me.items.unused.map(id => { const it = I(id); return `<div class="icard ${it.color}">${imgTag('items', id, 'iimg')}<b>${esc(it.name)}</b><span>${esc(it.text)}</span></div>`; }).join('') || '<span class="small muted">No items left</span>'}</div>
         ${!placing && me.stages.unused.length ? `<h3>Stages in hand</h3><div class="minis" style="gap:0">${me.stages.unused.map(id => `<span title="${esc(S(id).name)}">${stageCard(S(id), { size: 'mini' })}</span>`).join('')}</div>` : ''}
       </div>
       ${usedPile(me)}
@@ -303,8 +356,8 @@ function fieldCard(f) {
   const flip = f.faceUp && !seenFaceUp.has(f.uid); if (f.faceUp) seenFaceUp.add(f.uid);
   const occKey = f.occupant ? `${f.occupant.player}:${f.occupant.fighterId}` : '';
   const arrive = f.occupant && seenOccupant.get(f.uid) !== occKey; seenOccupant.set(f.uid, occKey);
-  const standing = f.occupant ? `<div class="standing ${arrive ? 'arrive' : ''}">${token(f.occupant.fighterId, { side: sideCls(f.occupant.player) })}
-      <div class="bar ${sideCls(f.occupant.player)}">${isMe(f.occupant.player) ? 'YOURS' : 'THEIRS'}</div></div>` : '';
+  const standing = f.occupant ? `<div class="standing ${arrive ? 'arrive' : ''}">${figure(f.occupant.fighterId, sideCls(f.occupant.player))}</div>
+      <span class="owner-flag ${sideCls(f.occupant.player)}">${isMe(f.occupant.player) ? 'YOURS' : 'THEIRS'}</span>` : '';
   const tag = g.battle && g.battle.uid === f.uid ? 'BATTLE' : g.launch && g.launch.uid === f.uid ? 'TARGET' : ui.pickSlot === f.uid ? 'SELECTED'
     : st && !f.faceUp ? (isMe(f.placedBy) ? 'FACE DOWN · YOURS' : 'PEEKED') : '';
   return stageCard(st, {
@@ -331,12 +384,25 @@ function placeHtml() {
     stageCard(S(id), { size: 'sm', attrs: `data-place="${id}"`, label: `Place ${S(id).name}` })).join('')}</div>`;
 }
 
+function scoreList(lines, total, key) {
+  return `<table class="live">${lines.map(([l, v]) => {
+    const k = `${key}|${l}|${v}`;
+    const fresh = !seenLines.has(k); seenLines.add(k);
+    return `<tr class="${fresh ? 'newline' : ''}"><td>${esc(l)}</td><td class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</td></tr>`;
+  }).join('')}<tr class="total"><td>Total</td><td>${total}</td></tr></table>`;
+}
+
 function battleHtml() {
   const b = game.battle, you = game.you, st = S(b.stageId);
-  const side = p => { const f = F(b.fighters[p]); return `<div class="fighter ${sideCls(p)}"><div class="small"><b>${who(p)}</b> · ${p === b.attacker ? 'launched' : 'defending'}</div><div class="fname">${esc(f.name)}</div>${chip(f.class)} <b>${f.power}</b>
-    <div class="small" style="margin-top:6px">Items: ${b.played[p].map(x => esc(I(x.itemId).name) + (x.cancelled ? ' (cancelled)' : '') + (x.class ? ` → ${x.class}` : '')).join(', ') || 'none'}</div></div>`; };
+  const lowerWins = st.effect === 'lowerWins';
+  const key = `${b.uid}:${b.fighters[0]}:${b.fighters[1]}`;
+  const lead = p => { const a = b.score[p].total, o = b.score[1 - p].total; return lowerWins ? a < o || (a === o && p === b.defender) : a > o || (a === o && p === b.defender); };
+  const side = p => { const f = F(b.fighters[p]); return `<div class="fighter ${sideCls(p)} ${lead(p) ? 'leading' : ''}"><div class="small"><b>${who(p)}</b> · ${p === b.attacker ? 'launched' : 'defending'}${lead(p) ? ' · <b>winning</b>' : ''}</div>
+    <div class="fname">${esc(f.name)}</div>${chip(f.class)}
+    ${scoreList(b.score[p].lines, b.score[p].total, `${key}:${p}`)}</div>`; };
   const mine = b.toAct === you;
-  return `<div style="margin-top:12px"><h2>Battle on ${esc(st.name)}</h2><p class="small muted">${st.text ? `${esc(st.text)} · ` : ''}${b.perfect ? 'Perfect launch +30 · ' : ''}up to ${b.maxItems} item${b.maxItems === 1 ? '' : 's'} each</p>
+  return `<div style="margin-top:12px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Battle on ${esc(st.name)}</h2><button class="ghost" id="wheelBtn2">Class wheel</button></div>
+    <p class="small muted">${st.text ? `${esc(st.text)} · ` : ''}up to ${b.maxItems} item${b.maxItems === 1 ? '' : 's'} each · ties go to the defender</p>
     <div class="versus">${side(you)}<div class="vs">VS</div>${side(1 - you)}</div>
     ${mine ? `<h3>Your move</h3><div class="row">${b.playable.map(id => I(id).effect === 'changeClass'
       ? `<select id="pkClass">${Object.keys(game.settings.classWheel).map(c => `<option>${c}</option>`).join('')}</select><button data-item="${id}">Play ${esc(I(id).name)}</button>`
@@ -410,6 +476,7 @@ function bindGame() {
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   const m = document.getElementById('meter'); if (m) m.onpointerdown = e => { e.preventDefault(); pressMeter(); };
   on('rematch', () => socket.emit('rematch'));
+  on('wheelBtn2', showWheel);
   on('pit', () => send({ type: 'pitfall', itemId: game.players[game.you].items.unused.find(id => I(id).effect === 'pitfall') }));
   on('nopit', () => send({ type: 'passReaction' }));
   on('pass', () => send({ type: 'battlePass' }));

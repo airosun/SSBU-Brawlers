@@ -66,7 +66,12 @@ class Game {
   wins(p) { return this.players[p].stages.won.length; }
   slot(uid) { return this.field.find(f => f.uid === uid) || fail('That stage is not on the field.'); }
   onField(p) { return this.field.filter(f => f.occupant && f.occupant.player === p); }
-  launchable(p) { return this.players[p].fighters.unused; }
+  // Fighters you can launch: your hand, or (recall rule) your standing fighters when your hand is empty.
+  launchable(p) {
+    const hand = this.players[p].fighters.unused;
+    return hand.length ? hand : this.onField(p).map(f => f.occupant.fighterId);
+  }
+  recalling(p) { return this.players[p].fighters.unused.length === 0; }
   legalTargets(p) { return this.field.filter(f => !(f.occupant && f.occupant.player === p)); }
 
   // ---------- entry point ----------
@@ -245,10 +250,18 @@ class Game {
     if (!this.launchable(p).includes(fighterId)) fail("That fighter can't be launched.");
     const slot = this.slot(uid);
     if (slot.occupant && slot.occupant.player === p) fail('Your own fighter is already on that stage.');
+    // recall rule: with an empty hand, pick up one of your standing fighters and launch it
+    let recalledFrom = null;
+    if (this.recalling(p)) {
+      const from = this.field.find(f => f.occupant && f.occupant.player === p && f.occupant.fighterId === fighterId);
+      from.occupant = null;
+      recalledFrom = from.uid;
+      this.say(`${this.name(p)} has no fighters in hand and recalls ${F[fighterId].name} from the field.`);
+    }
     const L = this.s.launch;
     const occupied = !!slot.occupant;
     this.passStreak = 0;
-    this.launch = { player: p, fighterId, uid, occupied };
+    this.launch = { player: p, fighterId, uid, occupied, recalledFrom };
     this.say(`${this.name(p)} launches ${F[fighterId].name} at ${occupied ? `${F[slot.occupant.fighterId].name}'s stage` : 'an empty stage'}.`);
     if (this.luckMode) {
       const hit = this.rng() < (occupied ? L.luckOccupied : L.luckEmpty);
@@ -312,6 +325,8 @@ class Game {
     this.phase = 'turn';
     this.events.push({ type: 'landing', player: p, fighterId, uid, hit, perfect, note: note || null, battle: hit && !!slot.occupant });
     if (!hit) {
+      const pl0 = this.players[p];
+      if (!pl0.fighters.unused.includes(fighterId)) pl0.fighters.unused.push(fighterId); // a recalled fighter returns to hand
       this.say(`Missed${note ? ` (${note})` : ''}. ${F[fighterId].name} goes back to ${this.name(p)}'s unused pile.`);
       return this.endTurn();
     }
@@ -591,7 +606,9 @@ class Game {
         toAct: this.battle.toAct,
         maxItems: this.battle.maxItems,
         playable: viewer === this.battle.toAct ? this.players[viewer].items.unused.filter(id => this.canPlayItem(viewer, id)) : [],
+        score: this.scoreBattle(), // everything in it is public once the stage is face up
       },
+      recalling: this.phase !== 'loadout' && this.players[viewer] ? this.recalling(viewer) : false,
       lastBattle: this.lastBattle || null,
       log: this.log.slice(-40),
     };

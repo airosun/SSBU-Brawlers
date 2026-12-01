@@ -155,7 +155,8 @@ test('random full games always finish', () => {
         g.act(p, { type: 'stopLaunch', elapsedMs: Math.floor(rnd() * 3000), now: 99999 });
       } else {
         const targets = g.legalTargets(p);
-        const f = pl.fighters.unused[Math.floor(rnd() * pl.fighters.unused.length)];
+        const pool = g.launchable(p);
+        const f = pool[Math.floor(rnd() * pool.length)];
         g.act(p, { type: 'startLaunch', fighterId: f, uid: targets[Math.floor(rnd() * targets.length)].uid, now: 0 });
       }
     }
@@ -166,4 +167,19 @@ test('random full games always finish', () => {
 test('item data uses only effects the engine knows', () => {
   const known = new Set(['classBoost', 'cancelAdvantage', 'flat', 'lowPowerBoost', 'attackerBoost', 'defenderBoost', 'comebackBoost', 'changeClass', 'doubleOwnStageBonus', 'cancelItem', 'warp', 'pitfall', 'peek']);
   ITEMS.forEach(i => assert.ok(known.has(i.effect), i.id));
+});
+
+test('recall rule: with an empty hand you launch a standing fighter instead of passing', () => {
+  const g = setUp();
+  // Player 1 has every fighter standing; Player 2 stands on the other stage
+  g.players[0].fighters.unused = [];
+  g.field[0].occupant = { player: 0, fighterId: 'mario', order: 1 };
+  g.field[1].occupant = { player: 1, fighterId: 'link', order: 2 };
+  g.current = 1; g.events = []; g.endTurn(); // now Player 1's turn
+  assert.equal(g.current, 0);
+  assert.equal(g.phase, 'turn');
+  assert.deepEqual(g.launchable(0), ['mario']);
+  launch(g, 'mario', g.field[1].uid);
+  assert.equal(g.field[0].occupant, null); // Mario left his stage
+  assert.equal(g.phase, 'battle');
 });

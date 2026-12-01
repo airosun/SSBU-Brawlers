@@ -28,20 +28,56 @@ function waitingOn(g) {
   }
 }
 
-function buildLoadout(rng, budget = SETTINGS.powerBudget) {
-  for (let tries = 0; tries < 500; tries++) {
-    const fighters = [];
-    const pool = [...FIGHTERS];
-    while (fighters.length < 3) fighters.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
-    if (fighters.reduce((s, f) => s + f.power, 0) <= budget && fighters.reduce((s, f) => s + f.power, 0) >= budget - 120) {
-      return {
-        fighters: fighters.map(f => f.id),
-        stages: ['Gold', 'Silver', 'Bronze'].map(fr => pick(STAGES.filter(s => s.frame === fr), rng).id),
-        items: ['Red', 'Blue', 'Green'].map(c => pick(ITEMS.filter(i => i.color === c), rng).id),
-      };
-    }
-  }
-  return { fighters: ['mario', 'luigi', 'kirby'], stages: ['temple', 'battlefield', 'wily-castle'], items: ['beam-sword', 'maxim-tomato', 'timer'] };
+// Every legal trio of fighters, worked out once.
+let TRIOS = null;
+function trios(budget) {
+  if (TRIOS && TRIOS.budget === budget) return TRIOS.list;
+  const list = [];
+  for (let a = 0; a < FIGHTERS.length; a++)
+    for (let b = a + 1; b < FIGHTERS.length; b++)
+      for (let c = b + 1; c < FIGHTERS.length; c++) {
+        const p = FIGHTERS[a].power + FIGHTERS[b].power + FIGHTERS[c].power;
+        if (p <= budget) list.push({ ids: [FIGHTERS[a].id, FIGHTERS[b].id, FIGHTERS[c].id], power: p });
+      }
+  TRIOS = { budget, list };
+  return list;
+}
+
+// A random team that gets as close to the Power budget as possible, with the
+// stages and items that best fit those fighters' classes.
+function buildLoadout(rng = Math.random, budget = SETTINGS.powerBudget) {
+  const all = trios(budget);
+  const best = Math.max(...all.map(t => t.power));
+  const pool = all.filter(t => t.power >= best - 20);
+  const team = pick(pool, rng).ids.map(id => F[id]);
+  const classes = team.map(f => f.class);
+  const lowCount = team.filter(f => f.power <= 450).length;
+
+  // score each stage by the bonus it gives this team, plus a rough value for its rule
+  const stageValue = st => {
+    let v = classes.reduce((sum, c) => sum + st.bonus[c], 0);
+    if (st.effect === 'doubleStageBonus') v *= 2;
+    if (st.effect === 'lowPowerBonus' || st.effect === 'lowerPowerBonus') v += lowCount * 80;
+    if (st.effect === 'swapBonus') v = 150;
+    return v;
+  };
+  const stages = ['Gold', 'Silver', 'Bronze'].map(frame => {
+    const ranked = STAGES.filter(s => s.frame === frame).map(s => ({ s, v: stageValue(s) })).sort((a, b) => b.v - a.v);
+    const top = ranked.filter(r => r.v >= ranked[0].v - 30);
+    return pick(top, rng).s;
+  });
+
+  // red: the class boost for the team's most common class
+  const counts = {};
+  classes.forEach(c => (counts[c] = (counts[c] || 0) + 1));
+  const most = Math.max(...Object.values(counts));
+  const mainClass = pick(Object.keys(counts).filter(c => counts[c] === most), rng);
+  const red = ITEMS.find(i => i.effect === 'classBoost' && i.class === mainClass);
+  const blue = lowCount >= 2 ? ITEMS.find(i => i.effect === 'lowPowerBoost') : pick(ITEMS.filter(i => ['attackerBoost', 'defenderBoost'].includes(i.effect)), rng);
+  const stageBonusTotal = stages.reduce((sum, st) => sum + classes.reduce((a, c) => a + Math.max(0, st.bonus[c]), 0), 0);
+  const green = stageBonusTotal >= 600 ? ITEMS.find(i => i.effect === 'doubleOwnStageBonus') : pick(ITEMS.filter(i => ['changeClass', 'cancelItem'].includes(i.effect)), rng);
+
+  return { fighters: team.map(f => f.id), stages: stages.map(s => s.id), items: [red.id, blue.id, green.id] };
 }
 
 // Rough battle strength of one of my fighters against a known opponent.
@@ -89,7 +125,8 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
   }
 
   if (v.phase === 'turn') {
-    const fighters = me.fighters.unused;
+    // recall rule: with an empty hand, launch one of the fighters standing on the field
+    const fighters = me.fighters.unused.length ? me.fighters.unused : v.field.filter(f => f.occupant && f.occupant.player === seat).map(f => f.occupant.fighterId);
     const targets = v.field.filter(f => !(f.occupant && f.occupant.player === seat));
     // best attack on an opponent's stage, if it looks winnable
     let best = null;
@@ -133,6 +170,9 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
     const beatsOpp = Object.keys(SETTINGS.classWheel).find(c => SETTINGS.classWheel[c] === oppClass);
     const value = id => {
       const it = IT[id];
+      if (it.effect === 'attackerBoost') return seat === b.attacker ? 100 : 0;
+      if (it.effect === 'defenderBoost') return seat === b.defender ? 100 : 0;
+      if (it.effect === 'lowPowerBoost') return F[b.fighters[seat]].power <= 450 ? 100 : 50;
       if (it.effect === 'cancelItem') return 120;
       if (it.effect === 'changeClass') return 100;
       if (it.effect === 'classBoost') return game.classOf(seat) === it.class ? 150 : 50;
@@ -142,6 +182,7 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
       return 75;
     };
     const itemId = [...playable].sort((a, b2) => value(b2) - value(a))[0];
+    if (value(itemId) <= 0) return { action: { type: 'battlePass' }, delayMs: think };
     return { action: { type: 'battleItem', itemId, chosenClass: beatsOpp }, delayMs: think };
   }
   return null;

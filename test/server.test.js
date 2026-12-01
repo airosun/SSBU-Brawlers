@@ -48,7 +48,8 @@ test('two players can play a full match over sockets', { timeout: 20000 }, async
     }
     if (g.phase === 'turn' && g.current === g.you) {
       const target = g.field.find(f => !(f.occupant && f.occupant.player === g.you));
-      return act({ type: 'startLaunch', fighterId: me.fighters.unused[0], uid: target.uid });
+      const pool = me.fighters.unused.length ? me.fighters.unused : g.field.filter(f => f.occupant && f.occupant.player === g.you).map(f => f.occupant.fighterId);
+      return act({ type: 'startLaunch', fighterId: pool[0], uid: target.uid });
     }
   }
 

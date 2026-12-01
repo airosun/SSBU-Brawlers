@@ -2,7 +2,7 @@
 
 An online 2-player game that uses the Bakugan Battle Brawlers gameplay loop with Super Smash Bros. Ultimate fighters. Launch fighters onto face-down stages, battle when two opposing fighters land on the same one, and win 3 stages.
 
-This is a fan project. Fighters and stages are referred to by name only, and the game uses no official art.
+This is a fan project. Fighter images live in `public/images/fighters`, and stage and item images can be added to `public/images/stages` and `public/images/items` (named by id; see the README in each folder).
 
 ## Run it
 
@@ -30,6 +30,7 @@ Open two browser tabs, create a room in one and join with the code in the other.
 - The Launch: stop the marker inside the zone (30% of the bar for an empty stage, 20% for an occupied one). The center 6% is a Perfect launch, worth +30 in the battle it starts. A lobby option replaces the meter with a roll.
 - Battle total: printed Power + class advantage (+100) + Perfect launch + stage bonus + items. Higher total wins; ties go to the fighter that was there first.
 - Class wheel: Zoner > Heavy > Brawler > Grappler > Rushdown > Swordie > Zoner.
+- Recall rule: with an empty hand, you launch one of your standing fighters instead of passing.
 - First to 3 stages wins.
 
 Full rules: Smash Brawlers Core Ruleset (v0.1).

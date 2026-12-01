@@ -40,7 +40,7 @@ function broadcast(room, events = []) {
   });
   scheduleLaunchTimeout(room);
   // give human players time to watch the animations before the CPU moves again
-  const FX_MS = { landing: 1200, battleStarted: 1800, itemPlayed: 1400, battleResult: 2800 };
+  const FX_MS = { landing: 1200, battleStarted: 1800, itemPlayed: 1400, battleResult: 4200 };
   room.fxDelay = events.reduce((sum, e) => sum + (FX_MS[e.type] || 0), 0);
   scheduleCpu(room);
 }
@@ -141,6 +141,11 @@ io.on('connection', socket => {
       console.error(e);
       err('Something went wrong on the server.');
     }
+  });
+
+  // Random team: as close to the Power budget as possible, with stages and items that suit it.
+  socket.on('randomTeam', (_payload, reply) => {
+    if (typeof reply === 'function') reply(cpu.buildLoadout(Math.random, SETTINGS.powerBudget));
   });
 
   socket.on('rematch', () => {
