@@ -1,0 +1,153 @@
+[
+  {
+    "id": "beam-sword",
+    "name": "Beam Sword",
+    "color": "Red",
+    "timing": "battle",
+    "effect": "classBoost",
+    "class": "Swordie",
+    "text": "+150 if your fighter is a Swordie. Otherwise +50."
+  },
+  {
+    "id": "hammer",
+    "name": "Hammer",
+    "color": "Red",
+    "timing": "battle",
+    "effect": "classBoost",
+    "class": "Heavy",
+    "text": "+150 if your fighter is a Heavy. Otherwise +50."
+  },
+  {
+    "id": "ray-gun",
+    "name": "Ray Gun",
+    "color": "Red",
+    "timing": "battle",
+    "effect": "classBoost",
+    "class": "Zoner",
+    "text": "+150 if your fighter is a Zoner. Otherwise +50."
+  },
+  {
+    "id": "bunny-hood",
+    "name": "Bunny Hood",
+    "color": "Red",
+    "timing": "battle",
+    "effect": "classBoost",
+    "class": "Rushdown",
+    "text": "+150 if your fighter is a Rushdown. Otherwise +50."
+  },
+  {
+    "id": "beetle",
+    "name": "Beetle",
+    "color": "Red",
+    "timing": "battle",
+    "effect": "classBoost",
+    "class": "Grappler",
+    "text": "+150 if your fighter is a Grappler. Otherwise +50."
+  },
+  {
+    "id": "home-run-bat",
+    "name": "Home-Run Bat",
+    "color": "Red",
+    "timing": "battle",
+    "effect": "classBoost",
+    "class": "Brawler",
+    "text": "+150 if your fighter is a Brawler. Otherwise +50."
+  },
+  {
+    "id": "franklin-badge",
+    "name": "Franklin Badge",
+    "color": "Red",
+    "timing": "battle",
+    "effect": "cancelAdvantage",
+    "text": "Cancel your opponent's class advantage in this battle."
+  },
+  {
+    "id": "maxim-tomato",
+    "name": "Maxim Tomato",
+    "color": "Blue",
+    "timing": "battle",
+    "effect": "flat",
+    "amount": 50,
+    "text": "+50."
+  },
+  {
+    "id": "super-mushroom",
+    "name": "Super Mushroom",
+    "color": "Blue",
+    "timing": "battle",
+    "effect": "lowPowerBoost",
+    "text": "+100 if your fighter's printed Power is 450 or less. Otherwise +50."
+  },
+  {
+    "id": "fire-flower",
+    "name": "Fire Flower",
+    "color": "Blue",
+    "timing": "battle",
+    "effect": "attackerBoost",
+    "text": "+100 if you launched this turn."
+  },
+  {
+    "id": "heart-container",
+    "name": "Heart Container",
+    "color": "Blue",
+    "timing": "battle",
+    "effect": "defenderBoost",
+    "text": "+100 if your fighter was already standing on this stage."
+  },
+  {
+    "id": "super-star",
+    "name": "Super Star",
+    "color": "Blue",
+    "timing": "battle",
+    "effect": "comebackBoost",
+    "text": "+150. Play only if you've won fewer stages than your opponent."
+  },
+  {
+    "id": "poke-ball",
+    "name": "Poké Ball",
+    "color": "Green",
+    "timing": "battle",
+    "effect": "changeClass",
+    "text": "Your fighter counts as any class you choose for this battle."
+  },
+  {
+    "id": "smash-ball",
+    "name": "Smash Ball",
+    "color": "Green",
+    "timing": "battle",
+    "effect": "doubleOwnStageBonus",
+    "text": "Double your fighter's stage bonus. A negative bonus doubles too."
+  },
+  {
+    "id": "timer",
+    "name": "Timer",
+    "color": "Green",
+    "timing": "battle",
+    "effect": "cancelItem",
+    "text": "Cancel the last item your opponent played in this battle. It still goes to their used pile."
+  },
+  {
+    "id": "warp-star",
+    "name": "Warp Star",
+    "color": "Green",
+    "timing": "beforeLaunch",
+    "effect": "warp",
+    "text": "Move one of your standing fighters to an empty stage instead of launching this turn."
+  },
+  {
+    "id": "pitfall",
+    "name": "Pitfall",
+    "color": "Green",
+    "timing": "afterOpponentLands",
+    "effect": "pitfall",
+    "text": "Send that fighter back to its owner's unused pile."
+  },
+  {
+    "id": "assist-trophy",
+    "name": "Assist Trophy",
+    "color": "Green",
+    "timing": "beforeLaunch",
+    "effect": "peek",
+    "text": "Look at one face-down stage on the field."
+  }
+]

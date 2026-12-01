@@ -1,0 +1,23 @@
+{
+  "name": "ssbu-brawlers",
+  "version": "0.1.0",
+  "description": "Bakugan Battle Brawlers gameplay loop with Super Smash Bros. Ultimate fighters, playable online.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "express": "^4.22.3",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

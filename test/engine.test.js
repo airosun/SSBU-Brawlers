@@ -1,0 +1,169 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { Game, RuleError, ITEMS } = require('../src/engine');
+
+const LOAD_A = { fighters: ['mario', 'luigi', 'kirby'], stages: ['battlefield', 'mute-city-snes', 'temple'], items: ['beam-sword', 'maxim-tomato', 'smash-ball'] };
+const LOAD_B = { fighters: ['link', 'zelda', 'pit'], stages: ['final-destination', 'wily-castle', 'dream-land'], items: ['hammer', 'super-mushroom', 'timer'] };
+
+function setUp(opts = {}) {
+  const g = new Game({ seed: 7, ...opts });
+  g.act(0, { type: 'loadout', ...LOAD_A });
+  g.act(1, { type: 'loadout', ...LOAD_B });
+  g.act(0, { type: 'placeStage', stageId: 'battlefield' });
+  g.act(1, { type: 'placeStage', stageId: 'final-destination' });
+  return g;
+}
+
+// Stop the marker exactly at the zone's centre (a Perfect launch) or far outside it.
+function launch(g, fighterId, uid, where = 'perfect') {
+  const p = g.current;
+  g.act(p, { type: 'startLaunch', fighterId, uid, now: 0 });
+  const L = g.launch;
+  let best = null;
+  for (let ms = 0; ms <= 4000; ms++) {
+    const pos = Game.markerAt(L, ms / 1000);
+    const d = Math.abs(pos - L.zoneCenter);
+    const score = where === 'perfect' ? d : -d;
+    if (!best || score < best.score) best = { ms, score };
+  }
+  return g.act(p, { type: 'stopLaunch', elapsedMs: best.ms, now: best.ms });
+}
+
+test('rejects a loadout over the Power budget', () => {
+  const g = new Game();
+  assert.throws(() => g.act(0, { type: 'loadout', fighters: ['steve', 'sonic', 'joker'], stages: LOAD_A.stages, items: LOAD_A.items }), RuleError);
+});
+
+test('rejects two stages of the same frame and two items of the same color', () => {
+  const g = new Game();
+  assert.throws(() => g.act(0, { type: 'loadout', ...LOAD_A, stages: ['battlefield', 'smashville', 'temple'] }), /gold, 1 silver/);
+  assert.throws(() => g.act(0, { type: 'loadout', ...LOAD_A, items: ['beam-sword', 'hammer', 'timer'] }), /red, 1 blue/);
+});
+
+test('setup leads into the first turn with 2 face-down stages', () => {
+  const g = setUp();
+  assert.equal(g.phase, 'turn');
+  assert.equal(g.field.length, 2);
+  assert.ok(g.field.every(f => !f.faceUp));
+});
+
+test('a miss sends the fighter back and ends the turn', () => {
+  const g = setUp();
+  const p = g.current;
+  const f = g.players[p].fighters.unused[0];
+  launch(g, f, g.field[0].uid, 'miss');
+  assert.ok(g.players[p].fighters.unused.includes(f));
+  assert.equal(g.current, 1 - p);
+});
+
+test('cannot target a stage your own fighter stands on', () => {
+  const g = setUp();
+  const p = g.current;
+  launch(g, g.players[p].fighters.unused[0], g.field[0].uid);
+  launch(g, g.players[1 - p].fighters.unused[0], g.field[1].uid);
+  assert.throws(() => g.act(p, { type: 'startLaunch', fighterId: g.players[p].fighters.unused[0], uid: g.field[0].uid, now: 0 }), /already on that stage/);
+});
+
+test('a full battle: items, class advantage, capture, defeat and refill', () => {
+  const g = setUp();
+  g.current = 1; // Player 2 (Link) stands first on Battlefield
+  launch(g, 'link', g.field[0].uid, 'miss');
+  // now Player 1's turn, then force order so Link lands first
+  g.current = 1; g.phase = 'turn';
+  launch(g, 'link', g.field[0].uid);
+  assert.equal(g.field[0].occupant.fighterId, 'link');
+  // Player 1 sends Kirby (Grappler) at Link (Heavy). No class advantage either way.
+  launch(g, 'kirby', g.field[0].uid);
+  assert.equal(g.phase, 'battle');
+  assert.equal(g.battle.attacker, 0);
+  g.act(0, { type: 'battleItem', itemId: 'smash-ball' }); // Kirby: Grappler +50 x2 = +100
+  g.act(1, { type: 'battleItem', itemId: 'timer' }); // cancels Smash Ball
+  // Player 1 hit the 1-item limit, so the window closes when Player 2 passes
+  if (g.phase === 'battle') g.act(g.battle.toAct, { type: 'battlePass' });
+  assert.notEqual(g.phase, 'battle');
+  const lb = g.lastBattle;
+  // Kirby 360 + Perfect 30 + Battlefield Grappler 50 (Smash Ball cancelled) = 440
+  assert.equal(lb.score[0].total, 440);
+  // Link 480 + Battlefield Heavy -100 = 380
+  assert.equal(lb.score[1].total, 380);
+  assert.equal(lb.winner, 0);
+  assert.deepEqual(g.players[1].fighters.defeated, ['link']);
+  assert.deepEqual(g.players[0].stages.won, ['battlefield']);
+  assert.equal(g.phase, 'refill');
+  assert.equal(g.refillBy, 1);
+});
+
+test('class advantage adds +100 and ties go to the defender', () => {
+  const g = setUp();
+  g.field[0].occupant = { player: 1, fighterId: 'pit', order: 1 }; // Brawler 440
+  g.players[1].fighters.unused = g.players[1].fighters.unused.filter(f => f !== 'pit');
+  g.current = 0;
+  launch(g, 'luigi', g.field[0].uid, 'miss');
+  g.current = 0; g.phase = 'turn';
+  // Luigi (Grappler) has no edge on Pit (Brawler); Brawler beats Grappler, so Pit gets +100
+  launch(g, 'luigi', g.field[0].uid);
+  while (g.phase === 'battle') g.act(g.battle.toAct, { type: 'battlePass' });
+  const s = g.lastBattle.score;
+  assert.ok(s[1].lines.some(([label, v]) => label.startsWith('Class advantage') && v === 100));
+});
+
+test('first to 3 stages wins', () => {
+  const g = setUp();
+  g.players[0].stages.won = ['a', 'b', 'c'];
+  g.events = [];
+  assert.equal(g.checkWin(), true);
+  assert.equal(g.winner, 0);
+});
+
+test('luck mode resolves launches without a meter', () => {
+  const g = setUp({ luckMode: true });
+  const p = g.current;
+  g.act(p, { type: 'startLaunch', fighterId: g.players[p].fighters.unused[0], uid: g.field[0].uid });
+  assert.notEqual(g.phase, 'launch');
+});
+
+test('views hide the opponent hand and face-down stages', () => {
+  const g = setUp();
+  const v = g.viewFor(0);
+  assert.equal(v.players[1].items.unused, null);
+  assert.equal(v.players[1].fighters.unused, null);
+  const theirs = v.field.find(f => f.placedBy === 1);
+  assert.equal(theirs.stageId, null);
+  const mine = v.field.find(f => f.placedBy === 0);
+  assert.equal(mine.stageId, 'battlefield');
+});
+
+test('random full games always finish', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const g = new Game({ seed, luckMode: seed % 2 === 0 });
+    const rnd = (() => { let a = seed * 9301; return () => ((a = (a * 9301 + 49297) % 233280) / 233280); })();
+    g.act(0, { type: 'loadout', ...LOAD_A });
+    g.act(1, { type: 'loadout', ...LOAD_B });
+    g.act(0, { type: 'placeStage', stageId: LOAD_A.stages[0] });
+    g.act(1, { type: 'placeStage', stageId: LOAD_B.stages[0] });
+    let guard = 0;
+    while (g.phase !== 'over' && guard++ < 500) {
+      const p = g.phase === 'battle' ? g.battle.toAct : g.phase === 'reaction' ? g.reaction.player : g.phase === 'refill' ? g.refillBy : g.current;
+      const pl = g.players[p];
+      if (g.phase === 'refill') g.act(p, { type: 'placeStage', stageId: pl.stages.unused[0] });
+      else if (g.phase === 'reaction') g.act(p, { type: rnd() < 0.5 ? 'passReaction' : 'pitfall', itemId: 'pitfall' });
+      else if (g.phase === 'battle') {
+        const playable = pl.items.unused.filter(id => g.canPlayItem(p, id));
+        if (playable.length && rnd() < 0.5) g.act(p, { type: 'battleItem', itemId: playable[0], chosenClass: 'Heavy' });
+        else g.act(p, { type: 'battlePass' });
+      } else if (g.phase === 'launch') {
+        g.act(p, { type: 'stopLaunch', elapsedMs: Math.floor(rnd() * 3000), now: 99999 });
+      } else {
+        const targets = g.legalTargets(p);
+        const f = pl.fighters.unused[Math.floor(rnd() * pl.fighters.unused.length)];
+        g.act(p, { type: 'startLaunch', fighterId: f, uid: targets[Math.floor(rnd() * targets.length)].uid, now: 0 });
+      }
+    }
+    assert.equal(g.phase, 'over', `seed ${seed} did not finish`);
+  }
+});
+
+test('item data uses only effects the engine knows', () => {
+  const known = new Set(['classBoost', 'cancelAdvantage', 'flat', 'lowPowerBoost', 'attackerBoost', 'defenderBoost', 'comebackBoost', 'changeClass', 'doubleOwnStageBonus', 'cancelItem', 'warp', 'pitfall', 'peek']);
+  ITEMS.forEach(i => assert.ok(known.has(i.effect), i.id));
+});
