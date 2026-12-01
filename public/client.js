@@ -7,7 +7,7 @@ const $fx = document.getElementById('fx');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let D = null; // game data from /api/data
 let lobby = null, game = null;
-let ui = { fighters: [], stages: {}, items: {}, search: '', sort: 'name', pickFighter: null, pickSlot: null, warpFrom: null, mode: null };
+let ui = { step: 1, stageFilter: 'all', itemFilter: 'all', stageSort: 'team', stageSearch: '', itemSearch: '', fighters: [], stages: {}, items: {}, search: '', sort: 'name', pickFighter: null, pickSlot: null, warpFrom: null, mode: null };
 const seenLines = new Set(); // battle bonus lines already shown, so only new ones animate
 let meter = null; // running launch animation
 let lastLanding = null; // { who, hit, perfect, fighterId, battle }
@@ -120,12 +120,12 @@ function stageCard(st, opts = {}) {
   const front = st ? `<div class="face front ${st.frame}">
       <div class="title"><span class="nm">${esc(st.name)}</span><span class="fr">${st.frame}</span></div>
       <div class="art">${cardArt(st)}<img src="/images/stages/${stageImg(st)}.png" alt="" loading="lazy" onerror="this.remove()"></div>
-      <div class="stats">${CLASS_ORDER.map(c => { const v = st.bonus[c]; return `<span><span><i style="background:var(--${c})"></i>${c}</span><b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`; }).join('')}</div>
+      <div class="stats ${opts.hl && opts.hl.length ? 'has-hl' : ''}">${CLASS_ORDER.map(c => { const v = st.bonus[c]; return `<span class="${opts.hl && opts.hl.includes(c) ? 'hl' : ''}"><span><i style="background:var(--${c})"></i>${c}</span><b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`; }).join('')}</div>
       ${st.text ? `<div class="rule">${esc(st.text)}</div>` : ''}
     </div>` : '<div class="face front Silver"></div>';
   const tagName = opts.tag ? `<span class="tag">${opts.tag}</span>` : '';
   const el = opts.attrs ? 'button' : 'div';
-  return `<${el} class="${cls}" ${opts.attrs || ''} ${opts.label ? `aria-label="${esc(opts.label)}"` : ''}>${tagName}<div class="inner">${front}<div class="face back"><div class="seal">SB</div></div></div>${opts.standing || ''}</${el}>`;
+  return `<${el} class="${cls}" ${opts.attrs || ''} ${opts.label ? `aria-label="${esc(opts.label)}"` : ''}>${tagName}${opts.badge || ''}<div class="inner">${front}<div class="face back"><div class="seal">SB</div></div></div>${opts.standing || ''}</${el}>`;
 }
 // Images live in /images/fighters, /images/stages and /images/items, named by id (e.g. mario.png).
 // A missing image simply falls back to the text design.
@@ -317,36 +317,111 @@ function renderWaiting() {
     <p class="muted small">${lobby.luckMode ? 'Luck mode is on.' : 'Launches use the timing meter.'}</p></div>`;
 }
 
+// Team building runs over three pages: fighters, then stages, then items.
+// You can go back at any time; later pages open once the earlier ones are filled in.
 function renderLoadout() {
+  ui.step = ui.step || 1;
   const budget = game.settings.powerBudget;
-  const power = ui.fighters.reduce((s, id) => s + F(id).power, 0);
-  const q = ui.search.toLowerCase();
-  const numKey = f => parseFloat(String(f.num).replace('ε', '.5')) || 999;
-  const sorters = { name: (a, b) => a.name.localeCompare(b.name), id: (a, b) => numKey(a) - numKey(b), power: (a, b) => b.power - a.power || a.name.localeCompare(b.name) };
-  const list = D.fighters.filter(f => !q || f.name.toLowerCase().includes(q) || f.class.toLowerCase().includes(q) || f.series.toLowerCase().includes(q)).sort(sorters[ui.sort]);
-  const ready = ui.fighters.length === 3 && power <= budget && Object.keys(ui.stages).length === 3 && Object.keys(ui.items).length === 3;
-  const frames = ['Gold', 'Silver', 'Bronze'], colors = ['Red', 'Blue', 'Green'];
-  $app.innerHTML = `<div class="panel">
-    <h2>Build your loadout</h2>
-    <p class="muted">Pick 3 fighters with ${budget} Power or less in total, 1 stage of each frame and 1 item of each color.</p>
-    <div class="row" style="justify-content:space-between"><strong>${power} / ${budget} Power</strong><div class="row"><button class="ghost" id="random">Random team</button><button class="ghost" id="wheelBtn">Class wheel</button><button id="lock" ${ready ? '' : 'disabled'}>Lock in</button></div></div>
+  const team = ui.fighters.map(F);
+  const power = team.reduce((s, f) => s + f.power, 0);
+  const teamClasses = [...new Set(team.map(f => f.class))];
+  const fightersOk = ui.fighters.length === 3 && power <= budget;
+  const stagesOk = Object.keys(ui.stages).length === 3;
+  const itemsOk = Object.keys(ui.items).length === 3;
+  const step = Math.min(ui.step, fightersOk ? (stagesOk ? 3 : 2) : 1);
+  ui.step = step;
+
+  const steps = [['Fighters', fightersOk], ['Stages', stagesOk], ['Items', itemsOk]];
+  const header = `<div class="panel steps-panel">
+    <div class="wizard">${steps.map(([label, done], i) => {
+      const n = i + 1, reachable = n === 1 || (n === 2 && fightersOk) || (n === 3 && fightersOk && stagesOk);
+      return `<button class="wstep ${n === step ? 'on' : ''} ${done ? 'done' : ''}" data-step="${n}" ${reachable ? '' : 'disabled'}><span class="wnum">${done && n !== step ? '✓' : n}</span>${label}</button>`;
+    }).join('<span class="wline"></span>')}</div>
+    <div class="row team-row">
+      <div class="team-mini">${team.map(f => `<span class="tm">${imgTag('fighters', f.id, 'tm-img')}<span><b>${esc(f.name)}</b><br>${chip(f.class)}${f.power}</span></span>`).join('') || '<span class="muted small">No fighters picked yet</span>'}</div>
+      <div class="row" style="margin-left:auto"><strong class="${power > budget ? 'neg' : ''}">${power} / ${budget} Power</strong><button class="ghost" id="random">Random team</button><button class="ghost" id="wheelBtn">Class wheel</button></div>
+    </div>
     <div class="budget ${power > budget ? 'over' : ''}"><i style="width:${Math.min(100, (power / budget) * 100)}%"></i></div>
-    <p class="small">Chosen: ${ui.fighters.map(id => esc(F(id).name)).join(', ') || 'none yet'}</p>
-  </div>
-  <div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Fighters</h2><div class="row">
-    <label class="small">Sort by <select id="sort"><option value="name" ${ui.sort === 'name' ? 'selected' : ''}>Name</option><option value="id" ${ui.sort === 'id' ? 'selected' : ''}>Fighter number</option><option value="power" ${ui.sort === 'power' ? 'selected' : ''}>Power</option></select></label>
-    <input id="search" placeholder="Search name, class or series" value="${esc(ui.search)}"></div></div>
-    <div class="grid" style="margin-top:10px">${list.map(f => {
-      const sel = ui.fighters.includes(f.id);
-      const tooMuch = !sel && (ui.fighters.length >= 3 || power + f.power > budget);
-      return `<button class="card fcard ${sel ? 'sel' : ''} ${tooMuch ? 'dim' : ''}" data-f="${f.id}" data-hasimg>${imgTag('fighters', f.id, 'thumb')}<span><b>${esc(f.name)}</b>${chip(f.class)}<span class="small">#${esc(f.num)} · ${f.power}</span></span></button>`;
-    }).join('')}</div></div>
-  <div class="panel"><h2>Stages</h2>${frames.map(fr => `<h3>${fr}</h3><div class="hand-row">${D.stages.filter(s => s.frame === fr).map(s =>
-    stageCard(s, { size: 'sm', sel: ui.stages[fr] === s.id, attrs: `data-s="${s.id}" data-fr="${fr}"`, label: s.name })).join('')}</div>`).join('')}</div>
-  <div class="panel"><h2>Items</h2>${colors.map(c => `<h3>${c}</h3><div class="hand-row">${D.items.filter(i => i.color === c).map(i =>
-    `<button class="icard ${i.color} ${ui.items[c] === i.id ? 'sel' : ''}" data-i="${i.id}" data-c="${c}">${imgTag('items', i.id, 'iimg')}<b>${esc(i.name)}</b><span>${esc(i.text)}</span></button>`).join('')}</div>`).join('')}</div>`;
-  const s = document.getElementById('search');
-  s.oninput = () => { ui.search = s.value; render(); const el = document.getElementById('search'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); };
+  </div>`;
+
+  const classChips = (key, extra = []) => `<div class="chips" role="group" aria-label="Filter by class boost">${[['all', 'All'], ...extra, ...CLASS_ORDER.map(c => [c, c])].map(([v, l]) =>
+    `<button class="fchip ${ui[key] === v ? 'on' : ''}" data-filter="${key}" data-val="${v}" ${CLASS_ORDER.includes(v) ? `style="--fc:var(--${v})"` : ''}>${l}</button>`).join('')}</div>`;
+
+  let body = '';
+  if (step === 1) {
+    const q = ui.search.toLowerCase();
+    const numKey = f => parseFloat(String(f.num).replace('ε', '.5')) || 999;
+    const sorters = { name: (a, b) => a.name.localeCompare(b.name), id: (a, b) => numKey(a) - numKey(b), power: (a, b) => b.power - a.power || a.name.localeCompare(b.name) };
+    const list = D.fighters.filter(f => !q || f.name.toLowerCase().includes(q) || f.class.toLowerCase().includes(q) || f.series.toLowerCase().includes(q)).sort(sorters[ui.sort]);
+    body = `<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">1. Pick 3 fighters</h2><div class="row">
+        <label class="small">Sort by <select id="sort"><option value="name" ${ui.sort === 'name' ? 'selected' : ''}>Name</option><option value="id" ${ui.sort === 'id' ? 'selected' : ''}>Fighter number</option><option value="power" ${ui.sort === 'power' ? 'selected' : ''}>Power</option></select></label>
+        <input id="search" placeholder="Search name, class or series" value="${esc(ui.search)}"></div></div>
+      <p class="muted small">Up to ${budget} Power in total.</p>
+      <div class="grid">${list.map(f => {
+        const sel = ui.fighters.includes(f.id);
+        const tooMuch = !sel && (ui.fighters.length >= 3 || power + f.power > budget);
+        return `<button class="card fcard ${sel ? 'sel' : ''} ${tooMuch ? 'dim' : ''}" data-f="${f.id}" data-hasimg>${imgTag('fighters', f.id, 'thumb')}<span><b>${esc(f.name)}</b>${chip(f.class)}<span class="small">#${esc(f.num)} · ${f.power}</span></span></button>`;
+      }).join('')}</div></div>`;
+  } else if (step === 2) {
+    // how much a stage gives the picked fighters, and filters by class boost
+    const teamGain = st => team.reduce((s, f) => s + st.bonus[f.class], 0);
+    const q = (ui.stageSearch || '').toLowerCase();
+    const filt = ui.stageFilter || 'all';
+    const pass = st => (!q || st.name.toLowerCase().includes(q) || (st.text || '').toLowerCase().includes(q))
+      && (filt === 'all' || (filt === 'team' ? teamClasses.some(c => st.bonus[c] > 0) : st.bonus[filt] > 0));
+    const order = ui.stageSort === 'name' ? (a, b) => a.name.localeCompare(b.name)
+      : filt !== 'all' && filt !== 'team' ? (a, b) => b.bonus[filt] - a.bonus[filt] || teamGain(b) - teamGain(a)
+      : (a, b) => teamGain(b) - teamGain(a) || a.name.localeCompare(b.name);
+    body = `<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">2. Pick 1 stage of each frame</h2>
+        <div class="row"><label class="small">Sort by <select id="stageSort"><option value="team" ${ui.stageSort !== 'name' ? 'selected' : ''}>Best for my team</option><option value="name" ${ui.stageSort === 'name' ? 'selected' : ''}>Name</option></select></label>
+        <input id="stageSearch" placeholder="Search stages or effects" value="${esc(ui.stageSearch || '')}"></div></div>
+      <p class="muted small">Highlighted rows are your fighters' classes. The badge on each card is the total bonus your three fighters would get there.</p>
+      <div class="row small" style="gap:6px;margin-bottom:6px"><span class="muted">Show stages that boost:</span></div>
+      ${classChips('stageFilter', [['team', 'My team']])}
+      ${['Gold', 'Silver', 'Bronze'].map(fr => {
+        const list = D.stages.filter(s => s.frame === fr && pass(s)).sort(order);
+        return `<h3>${fr} ${ui.stages[fr] ? `<span class="small" style="color:var(--ok)">· ${esc(S(ui.stages[fr]).name)} picked</span>` : ''}</h3>
+          <div class="hand-row">${list.map(st => { const g = teamGain(st);
+            return stageCard(st, { size: 'sm', hl: teamClasses, sel: ui.stages[fr] === st.id, attrs: `data-s="${st.id}" data-fr="${fr}"`, label: st.name,
+              badge: `<span class="gain ${g > 0 ? 'pos' : g < 0 ? 'neg' : ''}">Team ${g > 0 ? '+' : ''}${g}</span>` }); }).join('') || '<span class="muted small">No stages of this frame match the filter.</span>'}</div>`;
+      }).join('')}</div>`;
+  } else {
+    const filt = ui.itemFilter || 'all';
+    const q = (ui.itemSearch || '').toLowerCase();
+    // a red item that boosts one class shows who on your team it helps
+    const helps = it => it.effect === 'classBoost' ? team.filter(f => f.class === it.class) : [];
+    const pass = it => (!q || it.name.toLowerCase().includes(q) || it.text.toLowerCase().includes(q))
+      && (filt === 'all' || (filt === 'team' ? helps(it).length > 0 : it.effect === 'classBoost' && it.class === filt));
+    body = `<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">3. Pick 1 item of each color</h2>
+        <input id="itemSearch" placeholder="Search items or effects" value="${esc(ui.itemSearch || '')}"></div>
+      <p class="muted small">Red items that boost one of your fighters' classes are highlighted. Blue and green items work for any class.</p>
+      <div class="row small" style="gap:6px;margin-bottom:6px"><span class="muted">Show items that boost:</span></div>
+      ${classChips('itemFilter', [['team', 'My team']])}
+      ${['Red', 'Blue', 'Green'].map(c => {
+        const list = D.items.filter(i => i.color === c && pass(i));
+        return `<h3>${c} ${ui.items[c] ? `<span class="small" style="color:var(--ok)">· ${esc(I(ui.items[c]).name)} picked</span>` : ''}</h3>
+          <div class="hand-row">${list.map(i => { const h = helps(i);
+            return `<button class="icard ${i.color} ${ui.items[c] === i.id ? 'sel' : ''} ${h.length ? 'helps' : ''}" data-i="${i.id}" data-c="${c}">${imgTag('items', i.id, 'iimg')}<b>${esc(i.name)}</b><span>${esc(i.text)}</span>${h.length ? `<em class="helps-tag">+150 for ${h.map(f => esc(f.name)).join(', ')}</em>` : ''}</button>`; }).join('') || '<span class="muted small">No items of this color match the filter.</span>'}</div>`;
+      }).join('')}</div>`;
+  }
+
+  const footer = `<div class="wizard-nav">
+    ${step > 1 ? `<button class="ghost" id="prevStep">← Back</button>` : '<span></span>'}
+    <span class="small muted">${step === 1 ? (fightersOk ? 'Team ready' : `${3 - ui.fighters.length > 0 ? `Pick ${3 - ui.fighters.length} more` : 'Over budget'}`) : step === 2 ? `${Object.keys(ui.stages).length} / 3 stages` : `${Object.keys(ui.items).length} / 3 items`}</span>
+    ${step === 1 ? `<button id="nextStep" ${fightersOk ? '' : 'disabled'}>Next: stages →</button>`
+      : step === 2 ? `<button id="nextStep" ${stagesOk ? '' : 'disabled'}>Next: items →</button>`
+      : `<button id="lock" ${itemsOk ? '' : 'disabled'}>Lock in team</button>`}
+  </div>`;
+
+  $app.innerHTML = header + body + footer;
+
+  const keepFocus = (id, key) => { const el = document.getElementById(id); if (!el) return;
+    el.oninput = () => { ui[key] = el.value; render(); const n = document.getElementById(id); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }; };
+  keepFocus('search', 'search'); keepFocus('stageSearch', 'stageSearch'); keepFocus('itemSearch', 'itemSearch');
+  const sortEl = document.getElementById('sort'); if (sortEl) sortEl.onchange = e => { ui.sort = e.target.value; render(); };
+  const ss = document.getElementById('stageSort'); if (ss) ss.onchange = e => { ui.stageSort = e.target.value; render(); };
+  $app.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { ui[b.dataset.filter] = b.dataset.val; render(); });
+  $app.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { ui.step = Number(b.dataset.step); render(); window.scrollTo(0, 0); });
   $app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
     const id = b.dataset.f;
     if (ui.fighters.includes(id)) ui.fighters = ui.fighters.filter(x => x !== id);
@@ -355,15 +430,18 @@ function renderLoadout() {
   });
   $app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { ui.stages[b.dataset.fr] = b.dataset.s; render(); });
   $app.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { ui.items[b.dataset.c] = b.dataset.i; render(); });
-  document.getElementById('lock').onclick = () => send({ type: 'loadout', fighters: ui.fighters, stages: Object.values(ui.stages), items: Object.values(ui.items) });
-  document.getElementById('sort').onchange = e => { ui.sort = e.target.value; render(); };
-  document.getElementById('wheelBtn').onclick = showWheel;
-  document.getElementById('random').onclick = () => socket.emit('randomTeam', null, l => {
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on('nextStep', () => { ui.step = step + 1; render(); window.scrollTo(0, 0); });
+  on('prevStep', () => { ui.step = step - 1; render(); window.scrollTo(0, 0); });
+  on('lock', () => send({ type: 'loadout', fighters: ui.fighters, stages: Object.values(ui.stages), items: Object.values(ui.items) }));
+  on('wheelBtn', showWheel);
+  on('random', () => socket.emit('randomTeam', null, l => {
     ui.fighters = l.fighters;
     ui.stages = Object.fromEntries(l.stages.map(id => [S(id).frame, id]));
     ui.items = Object.fromEntries(l.items.map(id => [I(id).color, id]));
-    render();
-  });
+    ui.step = 3; // jump to the last page to review before locking in
+    render(); window.scrollTo(0, 0);
+  }));
 }
 
 function statusText() {
