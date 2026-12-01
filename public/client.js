@@ -29,13 +29,31 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3500);
 }
 
+// ---------- stage background during a battle ----------
+let bgStage = null;
+function updateBackground() {
+  const el = document.getElementById('stagebg');
+  if (!el || !D) return;
+  if (game && game.battle) bgStage = game.battle.stageId;
+  else if (!fxBusy) bgStage = null; // keep it while the result animation plays
+  if (!bgStage) { el.classList.remove('on'); document.body.classList.remove('in-battle'); return; }
+  const st = S(bgStage);
+  if (el.dataset.stage !== bgStage) {
+    el.dataset.stage = bgStage;
+    const art = `url("data:image/svg+xml,${encodeURIComponent(cardArt(st))}")`;
+    el.style.backgroundImage = `url("/images/stages/${st.id}.png"), ${art}`;
+  }
+  el.classList.add('on');
+  document.body.classList.add('in-battle');
+}
+
 // ---------- animation queue ----------
 const fxQueue = [];
 let fxBusy = false;
 function fx(html, ms) { fxQueue.push({ html, ms }); if (!fxBusy) nextFx(); }
 function nextFx() {
   const item = fxQueue.shift();
-  if (!item) { fxBusy = false; $fx.hidden = true; $fx.innerHTML = ''; return; }
+  if (!item) { fxBusy = false; $fx.hidden = true; $fx.innerHTML = ''; updateBackground(); return; }
   fxBusy = true;
   $fx.hidden = false;
   $fx.innerHTML = item.html;
@@ -56,7 +74,7 @@ function cardArt(st) {
     else if (kind === 2) shapes.push(`<path d="M${x} ${y - r}L${x + r} ${y + r}L${x - r} ${y + r}Z" fill="hsla(${(hue2 + i * 18) % 360},80%,60%,.22)"/>`);
     else shapes.push(`<circle cx="50" cy="60" r="${10 + i * 9}" fill="none" stroke="hsla(${(hue2 + i * 12) % 360},85%,65%,.35)" stroke-width="2"/>`);
   }
-  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g${h}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},55%,28%)"/><stop offset="1" stop-color="hsl(${hue2},60%,14%)"/></linearGradient></defs>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g${h}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},55%,28%)"/><stop offset="1" stop-color="hsl(${hue2},60%,14%)"/></linearGradient></defs>
     <rect width="100" height="100" fill="url(#g${h})"/>${shapes.join('')}<path d="M0 78 Q50 ${64 + (h % 12)} 100 78 L100 100 L0 100Z" fill="rgba(0,0,0,.35)"/></svg>`;
 }
 const CLASS_ORDER = ['Swordie', 'Heavy', 'Zoner', 'Rushdown', 'Grappler', 'Brawler'];
@@ -197,6 +215,7 @@ function render() {
   if (!lobby) return renderHome();
   if (!game) return renderWaiting();
   const me = game.players[game.you];
+  updateBackground();
   if (game.phase === 'loadout' && !me.lockedIn) return renderLoadout();
   renderGame();
 }
@@ -356,12 +375,16 @@ function fieldCard(f) {
   const flip = f.faceUp && !seenFaceUp.has(f.uid); if (f.faceUp) seenFaceUp.add(f.uid);
   const occKey = f.occupant ? `${f.occupant.player}:${f.occupant.fighterId}` : '';
   const arrive = f.occupant && seenOccupant.get(f.uid) !== occKey; seenOccupant.set(f.uid, occKey);
-  const standing = f.occupant ? `<div class="standing ${arrive ? 'arrive' : ''}">${figure(f.occupant.fighterId, sideCls(f.occupant.player))}</div>
+  const inBattle = g.battle && g.battle.uid === f.uid;
+  // during a battle both fighters stand on the card: defender on its spot, the attacker beside it
+  const standing = inBattle
+    ? `<div class="standing duo">${figure(g.battle.fighters[g.battle.defender], sideCls(g.battle.defender))}<span class="vs-mark">VS</span><div class="arrive">${figure(g.battle.fighters[g.battle.attacker], sideCls(g.battle.attacker))}</div></div>`
+    : f.occupant ? `<div class="standing ${arrive ? 'arrive' : ''}">${figure(f.occupant.fighterId, sideCls(f.occupant.player))}</div>
       <span class="owner-flag ${sideCls(f.occupant.player)}">${isMe(f.occupant.player) ? 'YOURS' : 'THEIRS'}</span>` : '';
   const tag = g.battle && g.battle.uid === f.uid ? 'BATTLE' : g.launch && g.launch.uid === f.uid ? 'TARGET' : ui.pickSlot === f.uid ? 'SELECTED'
     : st && !f.faceUp ? (isMe(f.placedBy) ? 'FACE DOWN · YOURS' : 'PEEKED') : '';
   return stageCard(st, {
-    down: !st, flip, deal, tag, sel: ui.pickSlot === f.uid || ui.warpFrom === f.uid, target: isTarget, standing,
+    size: inBattle ? 'lg' : '', down: !st, flip, deal, tag, sel: ui.pickSlot === f.uid || ui.warpFrom === f.uid, target: isTarget, standing,
     attrs: clickable ? `data-slot="${f.uid}"` : '', label: st ? st.name : 'Face-down stage',
   });
 }

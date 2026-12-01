@@ -257,3 +257,19 @@ tr.newline td{animation:linein .6s ease-out}
 @keyframes rlinein{0%{opacity:0;transform:translateY(6px)}100%{opacity:1;transform:none}}
 .owner-flag{position:absolute;top:-12px;right:12px;z-index:3;font-size:12px;font-weight:900;padding:2px 8px;border-radius:6px}
 .owner-flag.you{background:var(--you);color:#001a33}.owner-flag.them{background:var(--them);color:#330000}
+
+/* ===== battle: both fighters on the card, stage background ===== */
+#stagebg{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center;opacity:0;transition:opacity .8s ease;filter:blur(2px) saturate(1.1)}
+#stagebg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(20,8,11,.55),rgba(20,8,11,.82))}
+#stagebg.on{opacity:1}
+body.in-battle{background:transparent}
+body.in-battle .mat{background:rgba(20,8,11,.45);backdrop-filter:blur(2px)}
+.standing.duo{top:10%;width:calc(var(--w)*.96);flex-direction:row;align-items:flex-end;justify-content:center;gap:0}
+.standing.duo .figure{width:calc(var(--w)*.46)}
+.standing.duo .figure .fig-img{height:calc(var(--w)*.5)}
+.standing.duo .figure .base{height:calc(var(--w)*.15)}
+.standing.duo .figure .plate{font-size:calc(var(--w)*.036)}
+.standing.duo .figure .plate .chip{display:none}
+.standing.duo .arrive{animation:duoland .6s cubic-bezier(.2,1.4,.4,1)}
+.vs-mark{position:relative;z-index:3;align-self:center;margin:0 calc(var(--w)*-.03);font-weight:900;font-size:calc(var(--w)*.08);color:var(--accent);text-shadow:0 2px 0 #000,0 0 10px rgba(0,0,0,.8)}
+@keyframes duoland{0%{transform:translateY(-80px) scale(.7);opacity:0}100%{transform:none;opacity:1}}
