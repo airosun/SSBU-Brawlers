@@ -63,6 +63,40 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3500);
 }
 
+// The class a battling fighter counts as right now (a Poké Ball can change it).
+function battleClass(p) {
+  const b = game && game.battle;
+  if (!b) return null;
+  const pb = [...b.played[p]].reverse().find(x => x.class && !x.cancelled);
+  return pb ? pb.class : F(b.fighters[p]).class;
+}
+
+// Poké Ball: pick a class, with a preview of what each class would get in this battle.
+function showClassPicker(itemId) {
+  const b = game.battle, you = game.you, st = S(b.stageId), oppClass = battleClass(1 - you), wheel = D.settings.classWheel;
+  const adv = st.effect === 'noClassAdvantage' ? 0 : st.effect === 'doubleClassAdvantage' ? 2 * D.settings.classAdvantage : D.settings.classAdvantage;
+  const preview = c => {
+    const bonus = (st.effect === 'swapBonus' ? st.bonus[oppClass] : st.bonus[c]) * (st.effect === 'doubleStageBonus' ? 2 : 1);
+    const iWin = st.effect === 'reverseAdvantage' ? wheel[oppClass] === c : wheel[c] === oppClass;
+    const theyWin = st.effect === 'reverseAdvantage' ? wheel[c] === oppClass : wheel[oppClass] === c;
+    const advTxt = adv && iWin ? `<span class="pos">+${adv} class advantage</span>` : adv && theyWin ? `<span class="neg">they get +${adv}</span>` : '<span class="muted">even matchup</span>';
+    return `<button class="classpick" data-class="${c}" style="--fc:var(--${c})"><b>${c}${c === battleClass(you) ? ' (now)' : ''}</b>
+      <span>Stage bonus <b class="${bonus > 0 ? 'pos' : bonus < 0 ? 'neg' : ''}">${bonus > 0 ? '+' : ''}${bonus}</b></span><span>${advTxt}</span></button>`;
+  };
+  const m = document.getElementById('modal');
+  m.innerHTML = `<div class="modal-card" role="dialog" aria-label="Choose a class"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Poké Ball: choose a class</h2><button class="ghost" id="closePick">Cancel</button></div>
+    <p class="small muted" style="text-align:left">Your fighter counts as this class for the rest of this battle. Their opponent is a <b>${esc(oppClass)}</b> on <b>${esc(st.name)}</b>.</p>
+    <div class="classgrid">${CLASS_ORDER.map(preview).join('')}</div></div>`;
+  m.hidden = false;
+  document.getElementById('closePick').onclick = () => (m.hidden = true);
+  m.onclick = e => { if (e.target === m) m.hidden = true; };
+  m.querySelectorAll('[data-class]').forEach(btn => btn.onclick = () => {
+    m.hidden = true;
+    ui.scrollToField = true;
+    send({ type: 'battleItem', itemId, chosenClass: btn.dataset.class });
+  });
+}
+
 // ---------- stage background during a battle ----------
 let bgStage = null;
 function updateBackground() {
@@ -136,10 +170,11 @@ function token(id, opts = {}) {
   return `<${el} class="token ${opts.side || ''} ${opts.sel ? 'sel' : ''} ${opts.out ? 'out' : ''}" data-hasimg style="--c:var(--${f.class})" ${opts.attrs || ''}>${imgTag('fighters', id, 'portrait')}<span class="nm">${esc(f.name)}</span>${chip(f.class)}<span class="pw">${f.power}</span>${opts.label ? `<span class="tlabel">${opts.label}</span>` : ''}</${el}>`;
 }
 // A fighter standing on a stage card: their image on a round base, like a figure on a stand.
-function figure(id, side) {
+function figure(id, side, clsOverride) {
   const f = F(id);
-  return `<div class="figure ${side}" data-hasimg style="--cls:var(--${f.class})">${imgTag('fighters', id, 'fig-img')}<div class="fig-fallback">${esc(f.name)}</div>
-    <div class="base"><span class="plate"><b>${esc(f.name)}</b> ${f.power}</span></div><span class="fig-class">${f.class}</span></div>`;
+  const cls = clsOverride || f.class;
+  return `<div class="figure ${side} ${clsOverride && clsOverride !== f.class ? 'changed' : ''}" data-hasimg style="--cls:var(--${cls})" title="${clsOverride && clsOverride !== f.class ? `${esc(f.class)} → ${esc(cls)} for this battle` : ''}">${imgTag('fighters', id, 'fig-img')}<div class="fig-fallback">${esc(f.name)}</div>
+    <div class="base"><span class="plate"><b>${esc(f.name)}</b> ${f.power}</span></div><span class="fig-class">${cls}</span></div>`;
 }
 function wheelSvg() {
   const order = []; let c = Object.keys(D.settings.classWheel)[0];
@@ -469,6 +504,16 @@ function scrollToField() {
   if (Math.abs(window.scrollY - top) > 40) window.scrollTo({ top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
+// The log follows new entries, unless you've scrolled up to read older ones.
+let logFollow = true;
+document.addEventListener('scroll', e => {
+  if (e.target && e.target.id === 'logwrap') { const w = e.target; logFollow = w.scrollHeight - w.scrollTop - w.clientHeight < 30; }
+}, true);
+function followLog() {
+  const w = document.getElementById('logwrap');
+  if (w && logFollow) w.scrollTop = w.scrollHeight;
+}
+
 function renderGame() {
   const g = game, you = g.you, opp = 1 - you, me = g.players[you], them = g.players[opp];
   const myTurn = g.current === you;
@@ -525,9 +570,10 @@ function renderGame() {
     </div>
   </div><div>
     ${g.lastBattle ? lastBattleHtml(g.lastBattle) : ''}
-    <div class="panel"><h2>Log</h2><p class="small muted" style="margin:-6px 0 6px">Hover or tap an item or stage for its effect.</p><div class="logwrap"><div class="log">${[...g.log].reverse().map(l => `<div>${logHtml(l)}</div>`).join('')}</div></div></div>
+    <div class="panel"><h2>Log</h2><p class="small muted" style="margin:-6px 0 6px">Hover or tap an item or stage for its effect.</p><div class="logwrap" id="logwrap"><div class="log">${g.log.map(l => `<div>${logHtml(l)}</div>`).join('')}</div></div></div>
   </div></div>`;
   bindGame();
+  followLog();
   scrollToField();
 }
 
@@ -587,7 +633,7 @@ function fieldCard(f) {
   const inBattle = g.battle && g.battle.uid === f.uid;
   // during a battle both fighters stand on the card: defender on its spot, the attacker beside it
   const standing = inBattle
-    ? `<div class="standing duo">${[you, 1 - you].map((p, i) => `${i ? '<span class="vs-mark">VS</span>' : ''}<div class="${p === g.battle.attacker ? 'arrive' : ''}">${figure(g.battle.fighters[p], sideCls(p))}</div>`).join('')}</div>`
+    ? `<div class="standing duo">${[you, 1 - you].map((p, i) => `${i ? '<span class="vs-mark">VS</span>' : ''}<div class="${p === g.battle.attacker ? 'arrive' : ''}">${figure(g.battle.fighters[p], sideCls(p), battleClass(p))}</div>`).join('')}</div>`
     : f.occupant ? `<div class="standing ${arrive ? 'arrive' : ''}">${figure(f.occupant.fighterId, sideCls(f.occupant.player))}</div>
       <span class="owner-flag ${sideCls(f.occupant.player)}">${isMe(f.occupant.player) ? 'YOURS' : 'THEIRS'}</span>` : '';
   const tag = g.battle && g.battle.uid === f.uid ? 'BATTLE'
@@ -632,14 +678,14 @@ function battleHtml() {
   const key = `${b.uid}:${b.fighters[0]}:${b.fighters[1]}`;
   const lead = p => { const a = b.score[p].total, o = b.score[1 - p].total; return lowerWins ? a < o || (a === o && p === b.defender) : a > o || (a === o && p === b.defender); };
   const side = p => { const f = F(b.fighters[p]); return `<div class="fighter ${sideCls(p)} ${lead(p) ? 'leading' : ''}"><div class="small"><b>${who(p)}</b> · ${p === b.attacker ? 'launched' : 'defending'}${lead(p) ? ' · <b>winning</b>' : ''}</div>
-    <div class="fname">${esc(f.name)}</div>${chip(f.class)}
+    <div class="fname">${esc(f.name)}</div>${battleClass(p) !== f.class ? `<s class="small muted">${f.class}</s> → ${chip(battleClass(p))} <span class="small">(Poké Ball)</span>` : chip(f.class)}
     ${scoreList(b.score[p].lines, b.score[p].total, `${key}:${p}`)}</div>`; };
   const mine = b.toAct === you;
   return `<div style="margin-top:12px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Battle on ${esc(st.name)}</h2><button class="ghost" id="wheelBtn2">Class wheel</button></div>
     <p class="small muted">${st.text ? `${esc(st.text)} · ` : ''}${b.autoLanded ? 'Auto-landed: −30 for the fighter that launched · ' : ''}up to ${b.maxItems} item${b.maxItems === 1 ? '' : 's'} each · ties go to the defender</p>
     <div class="versus">${side(you)}<div class="vs">VS</div>${side(1 - you)}</div>
     ${mine ? `<h3>Your move</h3><div class="row">${b.playable.map(id => I(id).effect === 'changeClass'
-      ? `<select id="pkClass">${Object.keys(game.settings.classWheel).map(c => `<option>${c}</option>`).join('')}</select><button data-item="${id}">Play ${esc(I(id).name)}</button>`
+      ? `<button data-pokeball="${id}" title="${esc(I(id).text)}">Play ${esc(I(id).name)} (choose a class)</button>`
       : `<button data-item="${id}" title="${esc(I(id).text)}">Play ${esc(I(id).name)}</button>`).join('')}<button class="ghost" id="pass">Pass</button></div>` : ''}</div>`;
 }
 
@@ -724,9 +770,9 @@ function bindGame() {
   on('warp', () => { ui.mode = ui.mode === 'warp' ? null : 'warp'; ui.warpFrom = null; render(); });
   $app.querySelectorAll('[data-item]').forEach(b => b.onclick = () => {
     ui.scrollToField = true; // watch the item land on the battle card
-    const sel = document.getElementById('pkClass');
-    send({ type: 'battleItem', itemId: b.dataset.item, chosenClass: sel ? sel.value : undefined });
+    send({ type: 'battleItem', itemId: b.dataset.item });
   });
+  $app.querySelectorAll('[data-pokeball]').forEach(b => b.onclick = () => showClassPicker(b.dataset.pokeball));
   $app.querySelectorAll('[data-place]').forEach(b => b.onclick = () => send({ type: 'placeStage', stageId: b.dataset.place }));
   $app.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
     ui.pickFighter = ui.pickFighter === b.dataset.pick ? null : b.dataset.pick;

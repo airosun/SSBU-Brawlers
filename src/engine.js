@@ -456,12 +456,11 @@ class Game {
     if (b.toAct !== p) fail("It's your opponent's turn to play an item or pass.");
     if (!this.players[p].items.unused.includes(itemId)) fail("That item isn't in your unused pile.");
     if (!this.canPlayItem(p, itemId)) fail(`You can't play ${IT[itemId].name} now.`);
+    // check the chosen class before the item is used up
+    if (IT[itemId].effect === 'changeClass' && !CLASSES.includes(chosenClass)) fail('Choose a class for Poké Ball.');
     const it = this.takeItem(p, itemId, 'battle');
     const rec = { itemId, cancelled: false };
-    if (it.effect === 'changeClass') {
-      if (!CLASSES.includes(chosenClass)) fail('Choose a class for Poké Ball.');
-      rec.class = chosenClass;
-    }
+    if (it.effect === 'changeClass') rec.class = chosenClass;
     let cancelledItemId = null;
     if (it.effect === 'cancelItem') {
       const target = [...b.played[this.other(p)]].reverse().find(x => !x.cancelled);

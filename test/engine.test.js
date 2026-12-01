@@ -280,3 +280,37 @@ test('an auto-landing that starts a battle costs -30', () => {
   assert.ok(g.lastBattle.score[0].lines.some(([l, v]) => l.startsWith('Auto-landed') && v === -30));
   assert.ok(!g.lastBattle.score[1].lines.some(([l]) => l.startsWith('Auto-landed')));
 });
+
+test('Poké Ball: the new class is used for class advantage, the stage bonus and red items', () => {
+  // Player 1 has Poké Ball; Luigi (Grappler) attacks Pit (Brawler) on Battlefield.
+  // Normally Brawler beats Grappler, so Pit would get +100. Luigi turns into a Heavy,
+  // and Heavy beats Brawler, so now Luigi gets the +100 and the Heavy stage bonus.
+  const g = setUp();
+  g.players[0].items.unused = ['poke-ball'];
+  g.field[0].stageId = 'battlefield';
+  g.field[0].occupant = { player: 1, fighterId: 'pit', order: 1 };
+  g.players[1].fighters.unused = g.players[1].fighters.unused.filter(f => f !== 'pit');
+  g.players[1].items.unused = [];
+  g.current = 0; g.phase = 'turn';
+  launch(g, 'luigi', g.field[0].uid, 'perfect');
+  assert.equal(g.phase, 'battle');
+  g.act(0, { type: 'battleItem', itemId: 'poke-ball', chosenClass: 'Heavy' });
+  while (g.phase === 'battle') g.act(g.battle.toAct, { type: 'battlePass' });
+  const s = g.lastBattle.score;
+  assert.ok(s[0].lines.some(([l, v]) => l === 'Class advantage (Heavy beats Brawler)' && v === 100));
+  assert.ok(s[0].lines.some(([l, v]) => l === 'Battlefield bonus (Heavy)' && v === -100));
+  assert.ok(!s[1].lines.some(([l]) => l.startsWith('Class advantage')));
+  // Luigi 480 + advantage 100 + Perfect 30 + Battlefield Heavy -100 = 510
+  assert.equal(s[0].total, 510);
+});
+
+test('Poké Ball rejects a missing or made-up class', () => {
+  const g = setUp();
+  g.players[0].items.unused = ['poke-ball'];
+  g.field[0].occupant = { player: 1, fighterId: 'pit', order: 1 };
+  g.current = 0; g.phase = 'turn';
+  launch(g, 'luigi', g.field[0].uid);
+  assert.throws(() => g.act(0, { type: 'battleItem', itemId: 'poke-ball' }), /Choose a class/);
+  assert.throws(() => g.act(0, { type: 'battleItem', itemId: 'poke-ball', chosenClass: 'Wizard' }), /Choose a class/);
+  assert.deepEqual(g.players[0].items.unused, ['poke-ball']); // not used up by the bad tries
+});
