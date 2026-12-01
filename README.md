@@ -1,1 +1,34 @@
-# SSBU-Brawlers
+# SSBU Brawlers
+
+An online 2-player game that uses the Bakugan Battle Brawlers gameplay loop with Super Smash Bros. Ultimate fighters. Launch fighters onto face-down stages, battle when two opposing fighters land on the same one, and win 3 stages.
+
+This is a fan project. Fighters and stages are referred to by name only, and the game uses no official art.
+
+## Run it
+
+```bash
+npm install
+npm start        # http://localhost:3000
+npm test         # rules engine tests + a full match over sockets
+```
+
+Open two browser tabs, create a room in one and join with the code in the other.
+
+## How it's built
+
+| Path | What it is |
+| --- | --- |
+| `src/engine.js` | The rules engine: a server-side state machine for loadouts, setup, the Launch, battles, items, stage effects, refills and win checks. Every action is validated here. |
+| `server.js` | Express + Socket.IO. Rooms with 4-letter codes, per-player views that hide the opponent's hand and face-down stages, server-side Launch timing, rejoin after refresh, forfeit after 60 seconds disconnected. |
+| `public/` | A basic test client (lobby, loadout builder, field, Launch meter, battle item window, battle breakdown, log). The real UI comes in step 6. |
+| `data/` | Fighters, stages, items and settings, exported from the Fighter Roster spreadsheet. Change numbers here to rebalance. |
+
+## Rules in short
+
+- Loadout: 3 different fighters with 1500 Power or less in total, 1 gold, 1 silver and 1 bronze stage, 1 red, 1 blue and 1 green item.
+- The Launch: stop the marker inside the zone (30% of the bar for an empty stage, 20% for an occupied one). The center 6% is a Perfect launch, worth +30 in the battle it starts. A lobby option replaces the meter with a roll.
+- Battle total: printed Power + class advantage (+100) + Perfect launch + stage bonus + items. Higher total wins; ties go to the fighter that was there first.
+- Class wheel: Zoner > Heavy > Brawler > Grappler > Rushdown > Swordie > Zoner.
+- First to 3 stages wins.
+
+Full rules: Smash Brawlers Core Ruleset (v0.1).

@@ -1,0 +1,287 @@
+[
+  {
+    "id": "final-destination",
+    "name": "Final Destination",
+    "frame": "Silver",
+    "bonus": {
+      "Zoner": 100,
+      "Heavy": 100,
+      "Brawler": 100,
+      "Grappler": 100,
+      "Rushdown": 100,
+      "Swordie": 100
+    },
+    "effect": null,
+    "text": null
+  },
+  {
+    "id": "battlefield",
+    "name": "Battlefield",
+    "frame": "Silver",
+    "bonus": {
+      "Zoner": 0,
+      "Heavy": -100,
+      "Brawler": 200,
+      "Grappler": 50,
+      "Rushdown": 50,
+      "Swordie": 150
+    },
+    "effect": null,
+    "text": null
+  },
+  {
+    "id": "pokemon-stadium-2",
+    "name": "Pokémon Stadium 2",
+    "frame": "Silver",
+    "bonus": {
+      "Zoner": 200,
+      "Heavy": 50,
+      "Brawler": 150,
+      "Grappler": -100,
+      "Rushdown": 0,
+      "Swordie": 50
+    },
+    "effect": null,
+    "text": null
+  },
+  {
+    "id": "smashville",
+    "name": "Smashville",
+    "frame": "Silver",
+    "bonus": {
+      "Zoner": -100,
+      "Heavy": 0,
+      "Brawler": 50,
+      "Grappler": 50,
+      "Rushdown": 200,
+      "Swordie": 150
+    },
+    "effect": null,
+    "text": null
+  },
+  {
+    "id": "kalos-pokemon-league",
+    "name": "Kalos Pokémon League",
+    "frame": "Silver",
+    "bonus": {
+      "Zoner": 50,
+      "Heavy": 200,
+      "Brawler": -100,
+      "Grappler": 150,
+      "Rushdown": 0,
+      "Swordie": 50
+    },
+    "effect": null,
+    "text": null
+  },
+  {
+    "id": "town-and-city",
+    "name": "Town and City",
+    "frame": "Silver",
+    "bonus": {
+      "Zoner": 0,
+      "Heavy": 150,
+      "Brawler": 50,
+      "Grappler": 200,
+      "Rushdown": 50,
+      "Swordie": -100
+    },
+    "effect": null,
+    "text": null
+  },
+  {
+    "id": "castle-siege",
+    "name": "Castle Siege",
+    "frame": "Silver",
+    "bonus": {
+      "Zoner": 150,
+      "Heavy": 50,
+      "Brawler": 0,
+      "Grappler": 50,
+      "Rushdown": -100,
+      "Swordie": 200
+    },
+    "effect": null,
+    "text": null
+  },
+  {
+    "id": "mute-city-snes",
+    "name": "Mute City SNES",
+    "frame": "Bronze",
+    "bonus": {
+      "Zoner": 0,
+      "Heavy": -50,
+      "Brawler": 50,
+      "Grappler": 100,
+      "Rushdown": 150,
+      "Swordie": 50
+    },
+    "effect": "lowerPowerBonus",
+    "text": "The fighter with the lower printed Power gets +100."
+  },
+  {
+    "id": "wily-castle",
+    "name": "Wily Castle",
+    "frame": "Bronze",
+    "bonus": {
+      "Zoner": 150,
+      "Heavy": 50,
+      "Brawler": 0,
+      "Grappler": -50,
+      "Rushdown": 50,
+      "Swordie": 100
+    },
+    "effect": "lowPowerBonus",
+    "text": "A fighter with printed Power of 450 or less gets +100."
+  },
+  {
+    "id": "lylat-cruise",
+    "name": "Lylat Cruise",
+    "frame": "Bronze",
+    "bonus": {
+      "Zoner": 100,
+      "Heavy": 50,
+      "Brawler": 150,
+      "Grappler": 50,
+      "Rushdown": -50,
+      "Swordie": 0
+    },
+    "effect": "doubleStageBonus",
+    "text": "Stage bonuses are doubled in this battle. A negative bonus doubles too."
+  },
+  {
+    "id": "pictochat-2",
+    "name": "Pictochat 2",
+    "frame": "Bronze",
+    "bonus": {
+      "Zoner": 50,
+      "Heavy": 50,
+      "Brawler": 100,
+      "Grappler": 150,
+      "Rushdown": 0,
+      "Swordie": -50
+    },
+    "effect": "noClassAdvantage",
+    "text": "Class advantage doesn't apply in this battle."
+  },
+  {
+    "id": "yoshi-s-island",
+    "name": "Yoshi's Island",
+    "frame": "Bronze",
+    "bonus": {
+      "Zoner": 0,
+      "Heavy": 150,
+      "Brawler": -50,
+      "Grappler": 50,
+      "Rushdown": 100,
+      "Swordie": 50
+    },
+    "effect": "comebackBonus",
+    "text": "If you've won fewer stages than your opponent, your fighter gets +100."
+  },
+  {
+    "id": "hollow-bastion",
+    "name": "Hollow Bastion",
+    "frame": "Bronze",
+    "bonus": {
+      "Zoner": -50,
+      "Heavy": 100,
+      "Brawler": 0,
+      "Grappler": 50,
+      "Rushdown": 50,
+      "Swordie": 150
+    },
+    "effect": "doubleClassAdvantage",
+    "text": "Class advantage is +200 instead of +100 in this battle."
+  },
+  {
+    "id": "temple",
+    "name": "Temple",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 0,
+      "Heavy": 50,
+      "Brawler": 100,
+      "Grappler": 50,
+      "Rushdown": 0,
+      "Swordie": 100
+    },
+    "effect": "twoItems",
+    "text": "Each player can play up to 2 items in this battle."
+  },
+  {
+    "id": "great-cave-offensive",
+    "name": "Great Cave Offensive",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 100,
+      "Heavy": 0,
+      "Brawler": 50,
+      "Grappler": 100,
+      "Rushdown": 50,
+      "Swordie": 0
+    },
+    "effect": "stealItem",
+    "text": "The winner takes 1 random unused item card from the loser and can use it later."
+  },
+  {
+    "id": "spear-pillar",
+    "name": "Spear Pillar",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 50,
+      "Heavy": 100,
+      "Brawler": 0,
+      "Grappler": 0,
+      "Rushdown": 100,
+      "Swordie": 50
+    },
+    "effect": "lowerWins",
+    "text": "The lower total wins this battle. Ties still go to the fighter that was there first."
+  },
+  {
+    "id": "dream-land",
+    "name": "Dream Land",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 50,
+      "Heavy": 0,
+      "Brawler": 100,
+      "Grappler": 0,
+      "Rushdown": 100,
+      "Swordie": 50
+    },
+    "effect": "noItems",
+    "text": "No items can be played in this battle."
+  },
+  {
+    "id": "gaur-plain",
+    "name": "Gaur Plain",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 100,
+      "Heavy": 100,
+      "Brawler": 0,
+      "Grappler": 50,
+      "Rushdown": 50,
+      "Swordie": 0
+    },
+    "effect": "swapBonus",
+    "text": "Each fighter gets the stage bonus for its opponent's class instead of its own."
+  },
+  {
+    "id": "distant-planet",
+    "name": "Distant Planet",
+    "frame": "Gold",
+    "bonus": {
+      "Zoner": 0,
+      "Heavy": 50,
+      "Brawler": 50,
+      "Grappler": 100,
+      "Rushdown": 0,
+      "Swordie": 100
+    },
+    "effect": "noDefeat",
+    "text": "The losing fighter isn't defeated. It goes back to its owner's unused pile."
+  }
+]

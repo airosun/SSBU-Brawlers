@@ -1,0 +1,25 @@
+{
+  "powerBudget": 1500,
+  "classAdvantage": 100,
+  "perfectBonus": 30,
+  "winsNeeded": 3,
+  "maxItemsPerBattle": 1,
+  "classWheel": {
+    "Zoner": "Heavy",
+    "Heavy": "Brawler",
+    "Brawler": "Grappler",
+    "Grappler": "Rushdown",
+    "Rushdown": "Swordie",
+    "Swordie": "Zoner"
+  },
+  "launch": {
+    "emptyZone": 0.3,
+    "occupiedZone": 0.2,
+    "perfectBand": 0.06,
+    "sweepSeconds": 1.2,
+    "timeLimitSeconds": 5,
+    "luckEmpty": 0.75,
+    "luckOccupied": 0.6
+  },
+  "disconnectForfeitSeconds": 60
+}

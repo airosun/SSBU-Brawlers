@@ -1,0 +1,674 @@
+[
+  {
+    "id": "steve",
+    "name": "Steve",
+    "class": "Grappler",
+    "tier": "S",
+    "power": 580,
+    "series": "Minecraft"
+  },
+  {
+    "id": "pyra-mythra",
+    "name": "Pyra/Mythra",
+    "class": "Swordie",
+    "tier": "S",
+    "power": 580,
+    "series": "Xenoblade"
+  },
+  {
+    "id": "sonic",
+    "name": "Sonic",
+    "class": "Rushdown",
+    "tier": "S",
+    "power": 580,
+    "series": "Sonic"
+  },
+  {
+    "id": "joker",
+    "name": "Joker",
+    "class": "Rushdown",
+    "tier": "S",
+    "power": 580,
+    "series": "Persona"
+  },
+  {
+    "id": "r-o-b",
+    "name": "R.O.B.",
+    "class": "Zoner",
+    "tier": "S",
+    "power": 580,
+    "series": "R.O.B."
+  },
+  {
+    "id": "peach",
+    "name": "Peach",
+    "class": "Brawler",
+    "tier": "S",
+    "power": 580,
+    "series": "Super Mario"
+  },
+  {
+    "id": "daisy",
+    "name": "Daisy",
+    "class": "Brawler",
+    "tier": "S",
+    "power": 580,
+    "series": "Super Mario",
+    "notes": "Echo of Peach"
+  },
+  {
+    "id": "wario",
+    "name": "Wario",
+    "class": "Heavy",
+    "tier": "S",
+    "power": 580,
+    "series": "Wario"
+  },
+  {
+    "id": "snake",
+    "name": "Snake",
+    "class": "Zoner",
+    "tier": "S",
+    "power": 580,
+    "series": "Metal Gear"
+  },
+  {
+    "id": "fox",
+    "name": "Fox",
+    "class": "Rushdown",
+    "tier": "A+",
+    "power": 550,
+    "series": "Star Fox"
+  },
+  {
+    "id": "pikachu",
+    "name": "Pikachu",
+    "class": "Rushdown",
+    "tier": "A+",
+    "power": 550,
+    "series": "Pokémon"
+  },
+  {
+    "id": "mr-game-and-watch",
+    "name": "Mr. Game & Watch",
+    "class": "Brawler",
+    "tier": "A+",
+    "power": 550,
+    "series": "Game & Watch"
+  },
+  {
+    "id": "palutena",
+    "name": "Palutena",
+    "class": "Brawler",
+    "tier": "A+",
+    "power": 550,
+    "series": "Kid Icarus"
+  },
+  {
+    "id": "olimar",
+    "name": "Olimar",
+    "class": "Zoner",
+    "tier": "A+",
+    "power": 550,
+    "series": "Pikmin"
+  },
+  {
+    "id": "kazuya",
+    "name": "Kazuya",
+    "class": "Grappler",
+    "tier": "A+",
+    "power": 550,
+    "series": "Tekken"
+  },
+  {
+    "id": "diddy-kong",
+    "name": "Diddy Kong",
+    "class": "Grappler",
+    "tier": "A+",
+    "power": 550,
+    "series": "Donkey Kong"
+  },
+  {
+    "id": "roy",
+    "name": "Roy",
+    "class": "Swordie",
+    "tier": "A+",
+    "power": 550,
+    "series": "Fire Emblem"
+  },
+  {
+    "id": "chrom",
+    "name": "Chrom",
+    "class": "Swordie",
+    "tier": "A+",
+    "power": 550,
+    "series": "Fire Emblem",
+    "notes": "Echo of Roy"
+  },
+  {
+    "id": "mario",
+    "name": "Mario",
+    "class": "Brawler",
+    "tier": "A+",
+    "power": 550,
+    "series": "Super Mario"
+  },
+  {
+    "id": "marth",
+    "name": "Marth",
+    "class": "Swordie",
+    "tier": "A+",
+    "power": 550,
+    "series": "Fire Emblem"
+  },
+  {
+    "id": "lucina",
+    "name": "Lucina",
+    "class": "Swordie",
+    "tier": "A+",
+    "power": 550,
+    "series": "Fire Emblem",
+    "notes": "Echo of Marth"
+  },
+  {
+    "id": "mega-man",
+    "name": "Mega Man",
+    "class": "Zoner",
+    "tier": "A",
+    "power": 520,
+    "series": "Mega Man"
+  },
+  {
+    "id": "sheik",
+    "name": "Sheik",
+    "class": "Rushdown",
+    "tier": "A",
+    "power": 520,
+    "series": "Zelda"
+  },
+  {
+    "id": "wolf",
+    "name": "Wolf",
+    "class": "Rushdown",
+    "tier": "A",
+    "power": 520,
+    "series": "Star Fox"
+  },
+  {
+    "id": "ness",
+    "name": "Ness",
+    "class": "Grappler",
+    "tier": "A",
+    "power": 520,
+    "series": "EarthBound"
+  },
+  {
+    "id": "pac-man",
+    "name": "Pac-Man",
+    "class": "Zoner",
+    "tier": "A",
+    "power": 520,
+    "series": "Pac-Man"
+  },
+  {
+    "id": "cloud",
+    "name": "Cloud",
+    "class": "Swordie",
+    "tier": "A",
+    "power": 520,
+    "series": "Final Fantasy"
+  },
+  {
+    "id": "min-min",
+    "name": "Min Min",
+    "class": "Zoner",
+    "tier": "A",
+    "power": 520,
+    "series": "ARMS"
+  },
+  {
+    "id": "sora",
+    "name": "Sora",
+    "class": "Swordie",
+    "tier": "A",
+    "power": 520,
+    "series": "Kingdom Hearts"
+  },
+  {
+    "id": "yoshi",
+    "name": "Yoshi",
+    "class": "Grappler",
+    "tier": "A",
+    "power": 520,
+    "series": "Yoshi"
+  },
+  {
+    "id": "samus",
+    "name": "Samus",
+    "class": "Zoner",
+    "tier": "A",
+    "power": 520,
+    "series": "Metroid"
+  },
+  {
+    "id": "dark-samus",
+    "name": "Dark Samus",
+    "class": "Zoner",
+    "tier": "A",
+    "power": 520,
+    "series": "Metroid",
+    "notes": "Echo of Samus"
+  },
+  {
+    "id": "zero-suit-samus",
+    "name": "Zero Suit Samus",
+    "class": "Rushdown",
+    "tier": "A",
+    "power": 520,
+    "series": "Metroid"
+  },
+  {
+    "id": "greninja",
+    "name": "Greninja",
+    "class": "Rushdown",
+    "tier": "A",
+    "power": 520,
+    "series": "Pokémon"
+  },
+  {
+    "id": "bayonetta",
+    "name": "Bayonetta",
+    "class": "Rushdown",
+    "tier": "A",
+    "power": 520,
+    "series": "Bayonetta"
+  },
+  {
+    "id": "inkling",
+    "name": "Inkling",
+    "class": "Rushdown",
+    "tier": "A",
+    "power": 520,
+    "series": "Splatoon"
+  },
+  {
+    "id": "lucario",
+    "name": "Lucario",
+    "class": "Brawler",
+    "tier": "A",
+    "power": 520,
+    "series": "Pokémon"
+  },
+  {
+    "id": "ike",
+    "name": "Ike",
+    "class": "Swordie",
+    "tier": "B",
+    "power": 480,
+    "series": "Fire Emblem"
+  },
+  {
+    "id": "luigi",
+    "name": "Luigi",
+    "class": "Grappler",
+    "tier": "B",
+    "power": 480,
+    "series": "Super Mario"
+  },
+  {
+    "id": "pichu",
+    "name": "Pichu",
+    "class": "Rushdown",
+    "tier": "B",
+    "power": 480,
+    "series": "Pokémon"
+  },
+  {
+    "id": "shulk",
+    "name": "Shulk",
+    "class": "Swordie",
+    "tier": "B",
+    "power": 480,
+    "series": "Xenoblade"
+  },
+  {
+    "id": "mewtwo",
+    "name": "Mewtwo",
+    "class": "Grappler",
+    "tier": "B",
+    "power": 480,
+    "series": "Pokémon"
+  },
+  {
+    "id": "young-link",
+    "name": "Young Link",
+    "class": "Zoner",
+    "tier": "B",
+    "power": 480,
+    "series": "Zelda"
+  },
+  {
+    "id": "toon-link",
+    "name": "Toon Link",
+    "class": "Brawler",
+    "tier": "B",
+    "power": 480,
+    "series": "Zelda"
+  },
+  {
+    "id": "falco",
+    "name": "Falco",
+    "class": "Rushdown",
+    "tier": "B",
+    "power": 480,
+    "series": "Star Fox"
+  },
+  {
+    "id": "link",
+    "name": "Link",
+    "class": "Heavy",
+    "tier": "B",
+    "power": 480,
+    "series": "Zelda"
+  },
+  {
+    "id": "terry",
+    "name": "Terry",
+    "class": "Heavy",
+    "tier": "B",
+    "power": 480,
+    "series": "Fatal Fury"
+  },
+  {
+    "id": "byleth",
+    "name": "Byleth",
+    "class": "Swordie",
+    "tier": "B",
+    "power": 480,
+    "series": "Fire Emblem"
+  },
+  {
+    "id": "hero",
+    "name": "Hero",
+    "class": "Swordie",
+    "tier": "B",
+    "power": 480,
+    "series": "Dragon Quest"
+  },
+  {
+    "id": "ryu",
+    "name": "Ryu",
+    "class": "Brawler",
+    "tier": "B",
+    "power": 480,
+    "series": "Street Fighter"
+  },
+  {
+    "id": "ken",
+    "name": "Ken",
+    "class": "Brawler",
+    "tier": "B",
+    "power": 480,
+    "series": "Street Fighter",
+    "notes": "Echo of Ryu"
+  },
+  {
+    "id": "sephiroth",
+    "name": "Sephiroth",
+    "class": "Swordie",
+    "tier": "B",
+    "power": 480,
+    "series": "Final Fantasy"
+  },
+  {
+    "id": "corrin",
+    "name": "Corrin",
+    "class": "Swordie",
+    "tier": "B",
+    "power": 480,
+    "series": "Fire Emblem"
+  },
+  {
+    "id": "pokemon-trainer",
+    "name": "Pokémon Trainer",
+    "class": "Heavy",
+    "tier": "B",
+    "power": 480,
+    "series": "Pokémon",
+    "notes": "One fighter for all three Pokémon"
+  },
+  {
+    "id": "banjo-and-kazooie",
+    "name": "Banjo & Kazooie",
+    "class": "Heavy",
+    "tier": "B",
+    "power": 480,
+    "series": "Banjo-Kazooie"
+  },
+  {
+    "id": "villager",
+    "name": "Villager",
+    "class": "Zoner",
+    "tier": "B",
+    "power": 480,
+    "series": "Animal Crossing"
+  },
+  {
+    "id": "king-k-rool",
+    "name": "King K. Rool",
+    "class": "Heavy",
+    "tier": "B",
+    "power": 480,
+    "series": "Donkey Kong"
+  },
+  {
+    "id": "meta-knight",
+    "name": "Meta Knight",
+    "class": "Swordie",
+    "tier": "B",
+    "power": 480,
+    "series": "Kirby"
+  },
+  {
+    "id": "captain-falcon",
+    "name": "Captain Falcon",
+    "class": "Grappler",
+    "tier": "B",
+    "power": 480,
+    "series": "F-Zero"
+  },
+  {
+    "id": "lucas",
+    "name": "Lucas",
+    "class": "Grappler",
+    "tier": "C",
+    "power": 440,
+    "series": "EarthBound"
+  },
+  {
+    "id": "bowser",
+    "name": "Bowser",
+    "class": "Heavy",
+    "tier": "C",
+    "power": 440,
+    "series": "Super Mario"
+  },
+  {
+    "id": "simon",
+    "name": "Simon",
+    "class": "Zoner",
+    "tier": "C",
+    "power": 440,
+    "series": "Castlevania"
+  },
+  {
+    "id": "richter",
+    "name": "Richter",
+    "class": "Zoner",
+    "tier": "C",
+    "power": 440,
+    "series": "Castlevania",
+    "notes": "Echo of Simon"
+  },
+  {
+    "id": "rosalina-and-luma",
+    "name": "Rosalina & Luma",
+    "class": "Brawler",
+    "tier": "C",
+    "power": 440,
+    "series": "Super Mario"
+  },
+  {
+    "id": "duck-hunt",
+    "name": "Duck Hunt",
+    "class": "Zoner",
+    "tier": "C",
+    "power": 440,
+    "series": "Duck Hunt"
+  },
+  {
+    "id": "wii-fit-trainer",
+    "name": "Wii Fit Trainer",
+    "class": "Brawler",
+    "tier": "C",
+    "power": 440,
+    "series": "Wii Fit"
+  },
+  {
+    "id": "robin",
+    "name": "Robin",
+    "class": "Brawler",
+    "tier": "C",
+    "power": 440,
+    "series": "Fire Emblem"
+  },
+  {
+    "id": "piranha-plant",
+    "name": "Piranha Plant",
+    "class": "Heavy",
+    "tier": "C",
+    "power": 440,
+    "series": "Super Mario"
+  },
+  {
+    "id": "ice-climbers",
+    "name": "Ice Climbers",
+    "class": "Grappler",
+    "tier": "C",
+    "power": 440,
+    "series": "Ice Climber"
+  },
+  {
+    "id": "pit",
+    "name": "Pit",
+    "class": "Brawler",
+    "tier": "C",
+    "power": 440,
+    "series": "Kid Icarus"
+  },
+  {
+    "id": "dark-pit",
+    "name": "Dark Pit",
+    "class": "Brawler",
+    "tier": "C",
+    "power": 440,
+    "series": "Kid Icarus",
+    "notes": "Echo of Pit"
+  },
+  {
+    "id": "dr-mario",
+    "name": "Dr. Mario",
+    "class": "Grappler",
+    "tier": "C",
+    "power": 440,
+    "series": "Super Mario"
+  },
+  {
+    "id": "ridley",
+    "name": "Ridley",
+    "class": "Heavy",
+    "tier": "C",
+    "power": 440,
+    "series": "Metroid"
+  },
+  {
+    "id": "jigglypuff",
+    "name": "Jigglypuff",
+    "class": "Rushdown",
+    "tier": "C",
+    "power": 440,
+    "series": "Pokémon"
+  },
+  {
+    "id": "incineroar",
+    "name": "Incineroar",
+    "class": "Grappler",
+    "tier": "C",
+    "power": 440,
+    "series": "Pokémon"
+  },
+  {
+    "id": "donkey-kong",
+    "name": "Donkey Kong",
+    "class": "Heavy",
+    "tier": "C",
+    "power": 440,
+    "series": "Donkey Kong"
+  },
+  {
+    "id": "king-dedede",
+    "name": "King Dedede",
+    "class": "Heavy",
+    "tier": "C",
+    "power": 440,
+    "series": "Kirby"
+  },
+  {
+    "id": "isabelle",
+    "name": "Isabelle",
+    "class": "Zoner",
+    "tier": "D",
+    "power": 400,
+    "series": "Animal Crossing"
+  },
+  {
+    "id": "zelda",
+    "name": "Zelda",
+    "class": "Brawler",
+    "tier": "D",
+    "power": 400,
+    "series": "Zelda"
+  },
+  {
+    "id": "bowser-jr",
+    "name": "Bowser Jr.",
+    "class": "Heavy",
+    "tier": "D",
+    "power": 400,
+    "series": "Super Mario"
+  },
+  {
+    "id": "ganondorf",
+    "name": "Ganondorf",
+    "class": "Heavy",
+    "tier": "D",
+    "power": 400,
+    "series": "Zelda"
+  },
+  {
+    "id": "kirby",
+    "name": "Kirby",
+    "class": "Grappler",
+    "tier": "E",
+    "power": 360,
+    "series": "Kirby"
+  },
+  {
+    "id": "little-mac",
+    "name": "Little Mac",
+    "class": "Rushdown",
+    "tier": "E",
+    "power": 360,
+    "series": "Punch-Out!!"
+  }
+]
