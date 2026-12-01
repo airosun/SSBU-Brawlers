@@ -658,7 +658,7 @@ function fieldCard(f) {
   const tag = g.battle && g.battle.uid === f.uid ? 'BATTLE'
     : g.launch && g.launch.uid === f.uid ? (isMe(g.launch.player) ? `YOUR TARGET · ${esc(F(g.launch.fighterId).name)}` : `INCOMING · ${esc(F(g.launch.fighterId).name)}`)
     : ui.pickSlot === f.uid ? 'SELECTED'
-    : st && !f.faceUp ? (isMe(f.placedBy) ? 'FACE DOWN · YOURS' : 'PEEKED') : '';
+    : st && !f.faceUp ? (isMe(f.placedBy) ? (f.occupant ? 'FACE DOWN' : 'FACE DOWN · YOURS') : 'PEEKED') : '';
   return stageCard(st, {
     size: inBattle ? 'lg' : '', down: !st, flip, deal, tag, sel: ui.pickSlot === f.uid || ui.warpFrom === f.uid, target: isTarget, standing,
     attrs: clickable ? `data-slot="${f.uid}"` : '', label: st ? st.name : 'Face-down stage',

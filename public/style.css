@@ -495,5 +495,7 @@ img.cicon{filter:invert(1);object-fit:contain}
 .figure .fig-class{bottom:calc(var(--w)*-.075);font-size:calc(var(--w)*.045);padding:1px 8px;font-weight:700}
 .figure .fig-class b{font-weight:900}
 .standing.duo .figure .fig-class{font-size:calc(var(--w)*.036);padding:1px 6px}
-/* round emblem centered on the base, as tall as the base (readable, not squashed) */
-.figure .base-emblem{width:auto;height:90%;aspect-ratio:1;object-fit:contain}
+/* a single fighter standing on a card: keep the figure and its name tag inside the art panel */
+.standing:not(.duo){top:7%}
+.standing:not(.duo) .figure .fig-img{height:calc(var(--w)*.5)}
+.standing:not(.duo) .figure .base{height:calc(var(--w)*.17)}
