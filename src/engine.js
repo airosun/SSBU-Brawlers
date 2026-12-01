@@ -5,7 +5,8 @@
 
 const FIGHTERS = require('../data/fighters.json');
 const STAGES = require('../data/stages.json');
-const ITEMS = require('../data/items.json');
+// signature items belong to one fighter each; they live beside the regular items
+const ITEMS = [...require('../data/items.json'), ...require('../data/signatures.json')];
 const SETTINGS = require('../data/settings.json');
 
 const byId = list => Object.fromEntries(list.map(x => [x.id, x]));
@@ -13,6 +14,22 @@ const F = byId(FIGHTERS);
 const ST = byId(STAGES);
 const IT = byId(ITEMS);
 const CLASSES = Object.keys(SETTINGS.classWheel);
+// Hero's Command Menu: 3 of these are offered at random in each battle
+const COMMANDS = {
+  oomph: { name: 'Oomph', text: '+100' },
+  kaboom: { name: 'Kaboom', text: 'Opponent -100' },
+  kaclang: { name: 'Kaclang', text: "+30, and Hero can't be defeated this battle" },
+  acceleratle: { name: 'Acceleratle', text: '+60, and Hero wins ties' },
+  'magic-burst': { name: 'Magic Burst', text: '+180, then Hero rests' },
+  bounce: { name: 'Bounce', text: "The opponent's Power-lowering items are turned back on them" },
+  'psyche-up': { name: 'Psyche Up', text: '+80, or +120 if Hero launched into this battle' },
+  zap: { name: 'Zap', text: 'Opponent -60 and loses class advantage' },
+};
+const CHOICES = {
+  switch: ['Rushdown', 'Grappler', 'Heavy'],
+  'monado-arts': ['buster', 'shield', 'speed'],
+  'aegis-core': ['pyra', 'mythra'],
+};
 
 class RuleError extends Error {}
 const fail = msg => { throw new RuleError(msg); };
@@ -43,6 +60,11 @@ class Game {
       stages: { unused: [], won: [] },
       items: { unused: [], used: [] },
       peeks: {}, // field uid -> stage id this player has looked at
+      powerMods: {}, // fighter id -> lasting change to printed Power (Deep Breathing)
+      revive: {}, // fighter id -> true: comes back the first time it's defeated (Meta Ridley)
+      seesItems: false, // Triforce of Wisdom: can see the opponent's unused items
+      lastBattleItem: null, // last regular battle item played (for Mega Man's Weapon Get)
+      lastResult: {}, // fighter id -> 'won' | 'lost' in its most recent battle (Star Punch)
       stats: { launches: 0, landed: 0, perfect: 0, missed: 0, auto: 0, battles: 0, battlesWon: 0, kos: 0, itemsUsed: 0, bestTotal: 0, bonusTotal: 0, fighters: {} },
       setupPlaced: false,
     }));
@@ -54,6 +76,7 @@ class Game {
     this.reaction = null;
     this.battle = null;
     this.refillBy = null;
+    this.extraTurn = null; // Arwing: this player goes again after their turn
     this.winner = null; // 0, 1, 'draw'
     this.endReason = null;
     this.nextUid = 1;
@@ -92,6 +115,7 @@ class Game {
       loadout: this.submitLoadout,
       placeStage: this.placeStage,
       peek: this.useAssistTrophy,
+      sigBeforeLaunch: this.useSignatureBeforeLaunch,
       warp: this.useWarpStar,
       startLaunch: this.startLaunch,
       stopLaunch: this.stopLaunch,
@@ -121,6 +145,9 @@ class Game {
     if (items.length !== 3) fail('Pick 3 items.');
     items.forEach(id => IT[id] || fail(`Unknown item: ${id}`));
     if (new Set(items.map(id => IT[id].color)).size !== 3) fail('Pick 1 red, 1 blue and 1 green item.');
+    const sigs = items.filter(id => IT[id].signature);
+    if (sigs.length > this.s.maxSignatures) fail(`You can bring at most ${this.s.maxSignatures} signature item.`);
+    for (const id of sigs) if (!fighters.includes(IT[id].fighter)) fail(`${IT[id].name} needs ${F[IT[id].fighter].name} on your team.`);
     const itemCost = items.reduce((sum, id) => sum + IT[id].cost, 0);
     if (itemCost > this.s.itemBudget) fail(`Your items cost ${itemCost} points, over the ${this.s.itemBudget}-point item budget.`);
     pl.loadout = { fighters, stages, items };
@@ -185,8 +212,20 @@ class Game {
 
   endTurn() {
     if (this.checkWin()) return;
-    this.current = this.other(this.current);
+    if (this.extraTurn === this.current) {
+      this.extraTurn = null;
+      this.say(`Arwing: ${this.name(this.current)} takes another turn.`);
+    } else {
+      this.extraTurn = null;
+      this.current = this.other(this.current);
+    }
     this.beginTurn();
+  }
+
+  // Is this fighter still in the game for player p (in hand, resting or standing on the field)?
+  inGame(p, fighterId) {
+    const f = this.players[p].fighters;
+    return f.unused.includes(fighterId) || f.resting.includes(fighterId) || this.onField(p).some(x => x.occupant.fighterId === fighterId);
   }
 
   checkWin() {
@@ -247,6 +286,36 @@ class Game {
   }
 
   // ---------- before-launch items ----------
+  // Wind Waker (move a standing fighter, then launch as normal) and Comet Observatory (look at every face-down stage).
+  useSignatureBeforeLaunch(p, { itemId, fromUid, toUid }) {
+    this.requireTurn(p);
+    const it = IT[itemId];
+    if (!it || !it.signature || it.timing !== 'beforeLaunch') fail("That item can't be played before a launch.");
+    if (!this.inGame(p, it.fighter)) fail(`${it.name} needs ${F[it.fighter].name} still in the game.`);
+    if (it.sig === 'wind-waker') {
+      const from = this.slot(fromUid), to = this.slot(toUid);
+      if (!from.occupant || from.occupant.player !== p) fail('Pick one of your standing fighters.');
+      if (to.occupant) fail('Wind Waker needs an empty stage.');
+      this.takeItem(p, itemId, 'beforeLaunch');
+      this.events.push({ type: 'itemPlayed', player: p, itemId });
+      to.occupant = { ...from.occupant, order: ++this.order };
+      from.occupant = null;
+      this.say(`${this.name(p)} used Wind Waker to move ${F[to.occupant.fighterId].name} to another stage. They still launch this turn.`);
+      if (this.launchable(p).length === 0) this.endTurn();
+      return;
+    }
+    if (it.sig === 'comet-observatory') {
+      const down = this.field.filter(f => !f.faceUp);
+      if (!down.length) fail('There are no face-down stages to look at.');
+      this.takeItem(p, itemId, 'beforeLaunch');
+      this.events.push({ type: 'itemPlayed', player: p, itemId });
+      for (const f of down) { this.players[p].peeks[f.uid] = f.stageId; this.events.push({ type: 'peek', player: p, uid: f.uid, stageId: f.stageId }); }
+      this.say(`${this.name(p)} used Comet Observatory to look at every face-down stage.`);
+      return;
+    }
+    fail('Unknown signature item.');
+  }
+
   useAssistTrophy(p, { itemId, uid }) {
     this.requireTurn(p);
     if (IT[itemId]?.effect !== 'peek') fail('That item is not Assist Trophy.');
@@ -276,11 +345,22 @@ class Game {
   }
 
   // ---------- the Launch ----------
-  startLaunch(p, { fighterId, uid, now = Date.now() }) {
+  startLaunch(p, { fighterId, uid, itemId = null, now = Date.now() }) {
     this.requireTurn(p);
     if (!this.launchable(p).includes(fighterId)) fail("That fighter can't be launched.");
     const slot = this.slot(uid);
     if (slot.occupant && slot.occupant.player === p && slot.occupant.fighterId === fighterId) fail("That fighter is already standing on that stage.");
+    // a signature item played with this launch (Flutter Jump, Arwing, Rocketbarrel, Gyromite, Power of Flight)
+    let sig = null;
+    if (itemId) {
+      const it = IT[itemId];
+      if (!it || it.timing !== 'launch') fail("That item can't be played with a launch.");
+      if (it.fighter !== fighterId) fail(`${it.name} only works when ${F[it.fighter].name} launches.`);
+      this.takeItem(p, itemId, 'launch');
+      this.events.push({ type: 'itemPlayed', player: p, itemId });
+      this.say(`${this.name(p)} played ${it.name} with the launch.`);
+      sig = it.sig;
+    }
     // recall rule: with an empty hand, pick up one of your standing fighters and launch it
     let recalledFrom = null;
     if (this.recalling(p)) {
@@ -295,24 +375,30 @@ class Game {
     this.players[p].stats.launches++;
     this.fstat(p, fighterId).launches++;
     this.passStreak = 0;
-    this.launch = { player: p, fighterId, uid, occupied, doubleStand, recalledFrom };
+    this.launch = { player: p, fighterId, uid, occupied, doubleStand, recalledFrom, sig };
     this.say(`${this.name(p)} launches ${F[fighterId].name} at ${doubleStand ? `their own ${F[slot.occupant.fighterId].name}'s stage (Double Stand)` : occupied ? `${F[slot.occupant.fighterId].name}'s stage` : 'an empty stage'}.`);
     // miss limit: after too many misses in a row, this launch lands automatically
+    if (sig === 'power-of-flight') {
+      this.say('Power of Flight: the launch lands automatically.');
+      return this.resolveLanding(true, false, null, null, true);
+    }
     if (this.players[p].missStreak >= this.s.maxMissStreak) {
       return this.resolveLanding(true, false, null, `Guaranteed landing after ${this.s.maxMissStreak} misses in a row.`);
     }
     if (this.luckMode) {
-      const hit = this.rng() < (doubleStand ? L.luckDoubleStand : occupied ? L.luckOccupied : L.luckEmpty);
-      return this.resolveLanding(hit, false);
+      let chance = doubleStand ? L.luckDoubleStand : occupied ? L.luckOccupied : L.luckEmpty;
+      if (sig === 'rocketbarrel' || sig === 'gyromite') chance = Math.min(0.95, chance * 1.35);
+      return this.resolveLanding(this.rng() < chance, false);
     }
-    const w = doubleStand ? L.doubleStandZone : occupied ? L.occupiedZone : L.emptyZone;
+    let w = doubleStand ? L.doubleStandZone : occupied ? L.occupiedZone : L.emptyZone;
+    if (sig === 'rocketbarrel') w = Math.min(0.9, w * 2);
     Object.assign(this.launch, {
       zoneWidth: w,
       zoneCenter: w / 2 + this.rng() * (1 - w),
       perfectWidth: Math.min(L.perfectBand, w),
       start: this.rng(),
       dir: this.rng() < 0.5 ? 1 : -1,
-      sweepSeconds: L.sweepSeconds,
+      sweepSeconds: L.sweepSeconds * (sig === 'gyromite' ? 2 : 1),
       timeLimitSeconds: L.timeLimitSeconds,
       startedAt: now,
     });
@@ -322,8 +408,8 @@ class Game {
 
   publicLaunch() {
     if (!this.launch) return null;
-    const { player, fighterId, uid, occupied, doubleStand, zoneWidth, zoneCenter, perfectWidth, start, dir, sweepSeconds, timeLimitSeconds, startedAt } = this.launch;
-    return { player, fighterId, uid, occupied, doubleStand, zoneWidth, zoneCenter, perfectWidth, start, dir, sweepSeconds, timeLimitSeconds, startedAt };
+    const { player, fighterId, uid, occupied, doubleStand, sig, zoneWidth, zoneCenter, perfectWidth, start, dir, sweepSeconds, timeLimitSeconds, startedAt } = this.launch;
+    return { player, fighterId, uid, occupied, doubleStand, sig, zoneWidth, zoneCenter, perfectWidth, start, dir, sweepSeconds, timeLimitSeconds, startedAt };
   }
 
   static markerAt(launch, seconds) {
@@ -356,8 +442,9 @@ class Game {
     return this.events;
   }
 
-  resolveLanding(hit, perfect, note, guaranteed) {
-    const { player: p, fighterId, uid } = this.launch;
+  resolveLanding(hit, perfect, note, guaranteed, noPenalty = false) {
+    const { player: p, fighterId, uid, sig } = this.launch;
+    if (!hit && sig === 'flutter-jump') { hit = true; note = null; this.say('Flutter Jump: Yoshi saves the launch and lands.'); }
     const slot = this.slot(uid);
     this.launch = null;
     this.phase = 'turn';
@@ -379,13 +466,14 @@ class Game {
     pl0.missStreak = 0;
     const pl = this.players[p];
     pl.fighters.unused = pl.fighters.unused.filter(id => id !== fighterId);
-    if (slot.occupant && slot.occupant.player === p) return this.resolveDoubleStand(p, fighterId, slot, perfect, !!guaranteed);
+    const penalty = !!guaranteed && !noPenalty;
+    if (slot.occupant && slot.occupant.player === p) return this.resolveDoubleStand(p, fighterId, slot, perfect, penalty);
     if (!slot.occupant) {
       slot.occupant = { player: p, fighterId, order: ++this.order };
       this.say(`${perfect ? 'Perfect launch! ' : ''}${F[fighterId].name} lands on an empty stage.`);
+      if (sig === 'arwing') this.extraTurn = p;
       const q = this.other(p);
-      const pitfall = this.players[q].items.unused.find(id => IT[id].effect === 'pitfall');
-      if (pitfall) {
+      if (this.trapsFor(q).length) {
         this.phase = 'reaction';
         this.reaction = { player: q, uid };
         this.events.push({ type: 'reaction', player: q, uid });
@@ -394,7 +482,12 @@ class Game {
       return this.endTurn();
     }
     this.say(`${perfect ? 'Perfect launch! ' : ''}${F[fighterId].name} lands on ${F[slot.occupant.fighterId].name}'s stage. Battle!`);
-    this.startBattle(p, fighterId, slot, perfect, !!guaranteed);
+    this.startBattle(p, fighterId, slot, perfect, penalty);
+  }
+
+  // Items that can answer an opponent landing on an empty stage: Pitfall, and Isabelle's Lloid Trap.
+  trapsFor(q) {
+    return this.players[q].items.unused.filter(id => IT[id].effect === 'pitfall' || (IT[id].sig === 'lloid-trap' && this.inGame(q, 'isabelle')));
   }
 
   // Double Stand (from Bakugan): you landed on your own fighter, so one of them has to move.
@@ -439,17 +532,27 @@ class Game {
   }
 
   usePitfall(p, { itemId }) {
-    if (this.phase !== 'reaction' || this.reaction.player !== p) fail("You can't play Pitfall now.");
-    if (IT[itemId]?.effect !== 'pitfall') fail('That item is not Pitfall.');
-    this.takeItem(p, itemId, 'afterOpponentLands');
+    if (this.phase !== 'reaction' || this.reaction.player !== p) fail("You can't play that now.");
+    if (!this.trapsFor(p).includes(itemId)) fail("You can't play that item now.");
+    const it = this.takeItem(p, itemId, 'afterOpponentLands');
     this.events.push({ type: 'itemPlayed', player: p, itemId });
     const slot = this.slot(this.reaction.uid);
     const occ = slot.occupant;
+    // Snake's Cardboard Box answers a trap by itself
+    const owner = this.players[occ.player];
+    if (occ.fighterId === 'snake' && owner.items.unused.includes('cardboard-box')) {
+      this.takeItem(occ.player, 'cardboard-box', 'auto');
+      this.events.push({ type: 'itemPlayed', player: occ.player, itemId: 'cardboard-box', cancelledItemId: itemId });
+      this.reaction = null;
+      this.phase = 'turn';
+      this.say(`${this.name(p)} played ${it.name}, but Snake hides in his Cardboard Box! The trap is cancelled and Snake stays put.`);
+      return this.endTurn();
+    }
     slot.occupant = null;
     this.players[occ.player].fighters.unused.push(occ.fighterId);
     this.reaction = null;
     this.phase = 'turn';
-    this.say(`${this.name(p)} used Pitfall! ${F[occ.fighterId].name} goes back to ${this.name(occ.player)}'s unused pile.`);
+    this.say(`${this.name(p)} used ${it.name}! ${F[occ.fighterId].name} goes back to ${this.name(occ.player)}'s unused pile.`);
     this.endTurn();
   }
 
@@ -474,25 +577,112 @@ class Game {
       defenderOrder: slot.occupant.order,
       perfect,
       autoLanded, // reached the stage through the miss limit: -30, the mirror of a Perfect launch
-      played: { 0: [], 1: [] }, // { itemId, cancelled, class }
+      played: { 0: [], 1: [] }, // { itemId, cancelled, class?, choice?, value?, copyOf? }
+      blocked: { 0: null, 1: null }, // name of the item that stops this side playing more items
+      heroOptions: { 0: null, 1: null }, // Hero's Command Menu: the 3 commands on offer this battle
       toAct: attacker,
       passes: 0,
       maxItems: stage.effect === 'noItems' ? 0 : stage.effect === 'twoItems' ? 2 : this.s.maxItemsPerBattle,
     };
+    for (const p of [0, 1]) {
+      if (this.battle.fighters[p] === 'hero' && this.players[p].items.unused.includes('command-menu')) {
+        const pool = Object.keys(COMMANDS);
+        const pickd = [];
+        while (pickd.length < 3) { const c = pool[Math.floor(this.rng() * pool.length)]; if (!pickd.includes(c)) pickd.push(c); }
+        this.battle.heroOptions[p] = pickd;
+      }
+    }
     this.phase = 'battle';
     this.say(`The stage flips: ${stage.name}${stage.text ? ` — ${stage.text}` : ''}`);
     this.events.push({ type: 'battleStarted', stageId: slot.stageId, uid: slot.uid });
     this.autoPass();
   }
 
+  // the rule key of a played item: a regular item's effect, a signature's own key, or what Weapon Get copied
+  effOf(rec) {
+    const it = IT[rec.copyOf || rec.itemId];
+    return it.effect === 'sig' ? it.sig : it.effect;
+  }
+  itemOf(rec) { return IT[rec.copyOf || rec.itemId]; }
+  active(p, key) {
+    return this.battle.played[p].filter(x => !x.cancelled && this.effOf(x) === key);
+  }
+  has(p, key, choice) { return this.active(p, key).some(x => choice === undefined || x.choice === choice); }
+  defeatedCount(p) { return this.players[p].fighters.defeated.length; }
+  team(p) { return this.players[p].loadout ? this.players[p].loadout.fighters : []; }
+  printedPower(p, fighterId) { return F[fighterId].power + (this.players[p].powerMods[fighterId] || 0); }
+
+  // A rule that stage text normally sets, unless Sora's Kingdom Key shuts the text off for this battle.
+  stageEffect() {
+    const b = this.battle;
+    if ([0, 1].some(p => this.has(p, 'kingdom-key'))) return null;
+    return ST[b.stageId].effect || null;
+  }
+
+  // the class before Copy Ability / Devil Gene look at the other side
+  baseClass(p) {
+    const b = this.battle;
+    let cls = F[b.fighters[p]].class;
+    for (const rec of b.played[p]) {
+      if (rec.cancelled) continue;
+      const k = this.effOf(rec);
+      if (k === 'changeClass' || k === 'switch') cls = rec.class;
+      if (k === 'dragonstone') cls = 'Heavy';
+    }
+    return cls;
+  }
+
+  classOf(p) {
+    const q = this.other(p);
+    if (this.has(p, 'copy-ability')) return this.baseClass(q);
+    if (this.has(p, 'devil-gene')) {
+      const W = this.s.classWheel, qc = this.baseClass(q);
+      if (W.Heavy === qc) return 'Heavy';
+      if (W.Grappler === qc) return 'Grappler';
+      if (W[qc] !== 'Heavy') return 'Heavy';
+      return 'Grappler';
+    }
+    return this.baseClass(p);
+  }
+
   canPlayItem(p, itemId) {
     const b = this.battle;
     const it = IT[itemId];
     if (!it || it.timing !== 'battle') return false;
+    if (it.signature && b.fighters[p] !== it.fighter) return false;
+    if (b.blocked[p]) return false;
     if (b.played[p].length >= b.maxItems) return false;
-    if (it.effect === 'comebackBoost' && !(this.wins(p) < this.wins(this.other(p)))) return false;
-    if (it.effect === 'cancelItem' && !b.played[this.other(p)].some(x => !x.cancelled)) return false;
+    const q = this.other(p);
+    const k = it.effect === 'sig' ? it.sig : it.effect;
+    if (k === 'comebackBoost' && !(this.wins(p) < this.wins(q))) return false;
+    if (k === 'cancelItem' && !b.played[q].some(x => !x.cancelled)) return false;
+    if (k === 'pocket' && !b.played[q].some(x => !x.cancelled)) return false;
+    if (k === 'star-punch' && this.players[p].lastResult['little-mac'] !== 'won') return false;
+    if (k === 'wario-waft' && this.turn < 6) return false;
+    if (k === 'power-geyser' && !(this.wins(p) < this.wins(q))) return false;
+    if (k === 'one-winged-angel' && !this.isLastFighter(p, b.fighters[p])) return false;
+    if (k === 'command-menu' && !b.heroOptions[p]) return false;
+    if (k === 'weapon-get') {
+      const src = this.players[q].lastBattleItem;
+      if (!src || !this.canCopy(p, src)) return false;
+    }
     return true;
+  }
+
+  // Weapon Get can copy a regular battle item, as long as it would be playable right now.
+  canCopy(p, src) {
+    const it = IT[src];
+    if (!it || it.signature || it.timing !== 'battle') return false;
+    const q = this.other(p);
+    if (it.effect === 'cancelItem' && !this.battle.played[q].some(x => !x.cancelled)) return false;
+    if (it.effect === 'comebackBoost' && !(this.wins(p) < this.wins(q))) return false;
+    return true;
+  }
+
+  isLastFighter(p, fighterId) {
+    const f = this.players[p].fighters;
+    const others = [...f.unused, ...f.resting, ...this.onField(p).map(x => x.occupant.fighterId)].filter(id => id !== fighterId);
+    return others.length === 0;
   }
 
   canAct(p) {
@@ -508,31 +698,88 @@ class Game {
     }
   }
 
-  playBattleItem(p, { itemId, chosenClass }) {
+  // Checks the choices an item needs (a class, an Art, a command) before anything is used up.
+  checkChoice(p, it, { chosenClass, choice }) {
+    const k = it.effect === 'sig' ? it.sig : it.effect;
+    if (k === 'changeClass' && !CLASSES.includes(chosenClass)) fail('Choose a class for Poké Ball.');
+    if (k === 'switch' && !CHOICES.switch.includes(chosenClass)) fail('Choose Rushdown, Grappler or Heavy.');
+    if (k === 'monado-arts' && !CHOICES['monado-arts'].includes(choice)) fail('Choose Buster, Shield or Speed.');
+    if (k === 'aegis-core' && !CHOICES['aegis-core'].includes(choice)) fail('Choose Pyra or Mythra.');
+    if (k === 'command-menu' && !(this.battle.heroOptions[p] || []).includes(choice)) fail('Choose one of the commands on offer.');
+  }
+
+  playBattleItem(p, { itemId, chosenClass, choice }) {
     const b = this.battle;
     if (this.phase !== 'battle') fail('No battle is happening.');
     if (b.toAct !== p) fail("It's your opponent's turn to play an item or pass.");
     if (!this.players[p].items.unused.includes(itemId)) fail("That item isn't in your unused pile.");
     if (!this.canPlayItem(p, itemId)) fail(`You can't play ${IT[itemId].name} now.`);
-    // check the chosen class before the item is used up
-    if (IT[itemId].effect === 'changeClass' && !CLASSES.includes(chosenClass)) fail('Choose a class for Poké Ball.');
-    const it = this.takeItem(p, itemId, 'battle');
-    const rec = { itemId, cancelled: false };
-    if (it.effect === 'changeClass') rec.class = chosenClass;
-    let cancelledItemId = null;
-    if (it.effect === 'cancelItem') {
-      const target = [...b.played[this.other(p)]].reverse().find(x => !x.cancelled);
-      target.cancelled = true;
-      cancelledItemId = target.itemId;
-      this.say(`${this.name(p)} played Timer and cancelled ${IT[target.itemId].name}.`);
-    } else {
-      this.say(`${this.name(p)} played ${it.name}${rec.class ? ` (counts as ${rec.class})` : ''}.`);
-    }
-    this.events.push({ type: 'itemPlayed', player: p, itemId, chosenClass: rec.class || null, cancelledItemId });
-    b.played[p].push(rec);
+    const copy = IT[itemId].sig === 'weapon-get' ? this.players[this.other(p)].lastBattleItem : null;
+    this.checkChoice(p, copy ? IT[copy] : IT[itemId], { chosenClass, choice });
+    this.applyBattleItem(p, itemId, { chosenClass, choice });
     b.passes = 0;
     b.toAct = this.other(p);
     this.autoPass();
+  }
+
+  // Plays an item into the battle. With sim set (the CPU looking ahead), dice use their average.
+  applyBattleItem(p, itemId, { chosenClass, choice } = {}, sim = false) {
+    const b = this.battle;
+    const q = this.other(p);
+    const it = this.takeItem(p, itemId, 'battle');
+    const rec = { itemId, cancelled: false };
+    if (it.sig === 'weapon-get') rec.copyOf = this.players[q].lastBattleItem;
+    const used = this.itemOf(rec);
+    const k = this.effOf(rec);
+    if (k === 'changeClass' || k === 'switch') rec.class = chosenClass;
+    if (k === 'monado-arts' || k === 'aegis-core' || k === 'command-menu') rec.choice = choice;
+    if (k === 'golden-turnip') rec.value = sim ? 58 : this.rng() < 1 / 6 ? 150 : 40;
+    if (k === 'judge') rec.value = 20 * (sim ? 5 : 1 + Math.floor(this.rng() * 9));
+    const cancelled = [];
+    const cancelLast = () => {
+      const target = [...b.played[q]].reverse().find(x => !x.cancelled);
+      if (target) { target.cancelled = true; cancelled.push(target.itemId); }
+      return target;
+    };
+    let pocketed = null;
+    if (k === 'cancelItem' || k === 'poltergust') cancelLast();
+    if (k === 'pocket') {
+      const t = cancelLast();
+      if (t) {
+        const opp = this.players[q].items;
+        const i = opp.used.lastIndexOf(t.itemId);
+        if (i >= 0) opp.used.splice(i, 1);
+        this.players[p].items.unused.push(t.itemId);
+        pocketed = t.itemId;
+      }
+    }
+    if (k === 'witch-time') { b.played[q].forEach(x => { if (!x.cancelled) { x.cancelled = true; cancelled.push(x.itemId); } }); b.blocked[q] = it.name; }
+    if (k === 'sing') b.blocked[q] = it.name;
+    if (k === 'triforce-of-wisdom') this.players[p].seesItems = true;
+    b.played[p].push(rec);
+    if (!it.signature) this.players[p].lastBattleItem = itemId;
+    if (sim) return rec;
+    const extra = rec.copyOf ? ` (copying ${IT[rec.copyOf].name})` : rec.class ? ` (counts as ${rec.class})` : k === 'command-menu' ? `: ${COMMANDS[choice].name}` : rec.choice ? `: ${rec.choice[0].toUpperCase()}${rec.choice.slice(1)}` : rec.value !== undefined ? ` (+${rec.value})` : '';
+    this.say(`${this.name(p)} played ${it.name}${extra}.${cancelled.length ? ` It cancels ${cancelled.map(id => IT[id].name).join(' and ')}.` : ''}${pocketed ? ` ${IT[pocketed].name} goes into their pocket.` : ''}${b.blocked[q] && (k === 'sing' || k === 'witch-time') ? ` ${this.name(q)} can't play items this battle.` : ''}`);
+    this.events.push({ type: 'itemPlayed', player: p, itemId, chosenClass: rec.class || null, choice: rec.choice || null, value: rec.value ?? null, copyOf: rec.copyOf || null,
+      cancelledItemId: cancelled[0] || null, cancelledItemIds: cancelled, pocketed, blocked: (k === 'sing' || k === 'witch-time') ? q : null, used: used.id });
+    return rec;
+  }
+
+  // The CPU's look-ahead: the score if p played this item now. Nothing about the game changes.
+  previewItem(p, itemId, opts = {}) {
+    const snapB = JSON.stringify(this.battle), snapP = JSON.stringify(this.players);
+    const events = this.events, logLen = this.log.length;
+    this.events = [];
+    try {
+      this.applyBattleItem(p, itemId, opts, true);
+      return this.scoreBattle();
+    } finally {
+      this.battle = JSON.parse(snapB);
+      this.players = JSON.parse(snapP);
+      this.events = events;
+      this.log.length = logLen;
+    }
   }
 
   passBattle(p) {
@@ -545,98 +792,226 @@ class Game {
     this.autoPass();
   }
 
-  active(p, effect) {
-    return this.battle.played[p].filter(x => !x.cancelled && IT[x.itemId].effect === effect);
-  }
-
-  classOf(p) {
-    const pokeball = this.active(p, 'changeClass').pop();
-    return pokeball ? pokeball.class : F[this.battle.fighters[p]].class;
-  }
-
-  // Works out each side's total with a line-by-line breakdown.
   // How much class advantage side p gets in this battle (0 if none, or if cancelled).
   advantageOf(p) {
-    const b = this.battle;
-    const stage = ST[b.stageId];
+    const E = this.stageEffect();
     const q = this.other(p);
     const myClass = this.classOf(p), oppClass = this.classOf(q);
-    const adv = stage.effect === 'noClassAdvantage' ? 0 : stage.effect === 'doubleClassAdvantage' ? 2 * this.s.classAdvantage : this.s.classAdvantage;
-    const beats = stage.effect === 'reverseAdvantage' ? this.s.classWheel[oppClass] === myClass : this.s.classWheel[myClass] === oppClass;
+    const adv = E === 'noClassAdvantage' ? 0 : E === 'doubleClassAdvantage' ? 2 * this.s.classAdvantage : this.s.classAdvantage;
+    const beats = E === 'reverseAdvantage' ? this.s.classWheel[oppClass] === myClass : this.s.classWheel[myClass] === oppClass;
     if (!beats || !adv) return { amount: 0, beats, cancelled: false };
-    const cancelled = this.active(q, 'cancelAdvantage').length > 0;
-    return { amount: cancelled ? 0 : adv, beats, cancelled };
+    const by = [['cancelAdvantage', 'Franklin Badge'], ['deku-nut', 'Deku Nut'], ['paralyzer', 'Paralyzer'], ['cmd:zap', 'Zap']].find(([key]) => key.startsWith('cmd:') ? this.has(q, 'command-menu', key.slice(4)) : this.has(q, key));
+    return { amount: by ? 0 : adv, beats, cancelled: !!by, by: by ? by[1] : null };
   }
 
   // Works out each side's total with a line-by-line breakdown.
   scoreBattle() {
     const b = this.battle;
     const stage = ST[b.stageId];
+    const E = this.stageEffect();
+    const sides = [b.attacker, b.defender];
     const out = {};
     // Ramblin' Evil Mushroom swaps printed Power; two of them cancel out
     const swaps = [0, 1].reduce((n, p) => n + this.active(p, 'swapPower').length, 0) % 2 === 1;
     // Bob-omb: no stage bonus for either fighter
     const noStage = [0, 1].some(p => this.active(p, 'noStageBonus').length);
-    for (const p of [b.attacker, b.defender]) {
+    const base = p => this.printedPower(p, b.fighters[p]);
+    const pow = {};
+    for (const p of sides) pow[p] = swaps ? base(this.other(p)) : base(p);
+    const lines = { 0: [], 1: [] };
+    const penalties = { 0: [], 1: [] }; // Power-lowering effects aimed at each side: { label, v }
+    for (const p of sides) {
       const q = this.other(p);
-      const me = F[b.fighters[p]];
-      const opp = F[b.fighters[q]];
-      const myClass = this.classOf(p);
-      const oppClass = this.classOf(q);
-      const myPow = swaps ? opp.power : me.power;
-      const oppPow = swaps ? me.power : opp.power;
-      const lines = stage.effect === 'noPrintedPower'
-        ? [[`${me.name} printed Power (doesn't count here)`, 0]]
-        : [[swaps ? `${me.name} printed Power (swapped: ${opp.name}'s)` : `${me.name} printed Power`, myPow]];
+      const me = F[b.fighters[p]], opp = F[b.fighters[q]];
+      const L = lines[p];
+      const myClass = this.classOf(p), oppClass = this.classOf(q);
+      // printed Power (Cappy lets Mario use a higher one)
+      const mod = this.players[p].powerMods[me.id] || 0;
+      if (E === 'noPrintedPower') L.push([`${me.name} printed Power (doesn't count here)`, 0]);
+      else if (this.has(p, 'cappy') && pow[q] > pow[p]) L.push([`${me.name} printed Power (Cappy: ${opp.name}'s)`, pow[q]]);
+      else L.push([swaps ? `${me.name} printed Power (swapped: ${opp.name}'s)` : `${me.name} printed Power${mod ? ` (incl. +${mod} Deep Breathing)` : ''}`, pow[p]]);
       // class advantage (Midgar runs the wheel backwards)
       const mine = this.advantageOf(p), theirs = this.advantageOf(q);
       if (mine.beats && (mine.amount || mine.cancelled)) {
-        if (mine.cancelled) lines.push(['Class advantage (cancelled by Franklin Badge)', 0]);
-        else lines.push([stage.effect === 'reverseAdvantage' ? `Reversed class advantage (${myClass} over ${oppClass})` : `Class advantage (${myClass} beats ${oppClass})`, mine.amount]);
+        if (mine.cancelled) L.push([`Class advantage (cancelled by ${mine.by})`, 0]);
+        else L.push([E === 'reverseAdvantage' ? `Reversed class advantage (${myClass} over ${oppClass})` : `Class advantage (${myClass} beats ${oppClass})`, mine.amount]);
       }
-      if (p === b.attacker && b.perfect) lines.push(['Perfect launch', this.s.perfectBonus]);
-      if (p === b.attacker && b.autoLanded) lines.push(['Auto-landed after missing', -this.s.autoLandPenalty]);
+      if (p === b.attacker && b.perfect) L.push(this.has(q, 'deku-nut') ? ['Perfect launch (cancelled by Deku Nut)', 0] : ['Perfect launch', this.s.perfectBonus]);
+      if (p === b.attacker && b.autoLanded) L.push(['Auto-landed after missing', -this.s.autoLandPenalty]);
       // stage bonus
-      const bonusClass = stage.effect === 'swapBonus' ? oppClass : myClass;
-      const mult = (stage.effect === 'doubleStageBonus' ? 2 : 1) * (this.active(p, 'doubleOwnStageBonus').length ? 2 : 1);
-      if (noStage) lines.push([`${stage.name} bonus (cancelled by Bob-omb)`, 0]);
-      else lines.push([`${stage.name} bonus (${bonusClass}${mult > 1 ? `, x${mult}` : ''})`, stage.bonus[bonusClass] * mult]);
-      // bronze stage effects
-      if (stage.effect === 'lowerPowerBonus' && myPow < oppPow) lines.push([`${stage.name}: lower printed Power`, 100]);
-      if (stage.effect === 'lowPowerBonus' && myPow <= 450) lines.push([`${stage.name}: printed Power 450 or less`, 100]);
-      if (stage.effect === 'comebackBonus' && this.wins(p) < this.wins(q)) lines.push([`${stage.name}: fewer stages won`, 100]);
-      if (stage.effect === 'highPowerPenalty' && myPow >= 500) lines.push([`${stage.name}: printed Power 500 or more`, -100]);
-      if (stage.effect === 'attackerBonus' && p === b.attacker) lines.push([`${stage.name}: launched here`, 100]);
-      if (stage.effect === 'defenderBonus' && p === b.defender) lines.push([`${stage.name}: was here first`, 100]);
-      if (stage.effect === 'allyBonus') {
+      const bonusClass = E === 'swapBonus' ? oppClass : myClass;
+      const mult = (E === 'doubleStageBonus' ? 2 : 1) * (this.active(p, 'doubleOwnStageBonus').length ? 2 : 1);
+      let sb = stage.bonus[bonusClass] * mult, sbl = `${stage.name} bonus (${bonusClass}${mult > 1 ? `, x${mult}` : ''})`;
+      if (this.has(p, 'magic-paintbrush')) { const best = Math.max(...Object.values(stage.bonus)); sb = best * mult; sbl = `${stage.name} bonus (Magic Paintbrush: best on the card${mult > 1 ? `, x${mult}` : ''})`; }
+      if (noStage) { sb = 0; sbl = `${stage.name} bonus (cancelled by Bob-omb)`; }
+      else if (this.has(q, 'master-sword')) { sb = 0; sbl = `${stage.name} bonus (cancelled by Master Sword)`; }
+      else {
+        if (this.has(q, 'ragnell')) { sb = Math.trunc(sb / 2); sbl += ' (halved by Ragnell)'; }
+        if (sb < 0 && this.has(p, 'varia-suit')) { sb = 0; sbl += ' (Varia Suit)'; }
+      }
+      L.push([sbl, sb]);
+      // stage text
+      if (E === 'lowerPowerBonus' && pow[p] < pow[q]) L.push([`${stage.name}: lower printed Power`, 100]);
+      if (E === 'lowPowerBonus' && pow[p] <= 450) L.push([`${stage.name}: printed Power 450 or less`, 100]);
+      if (E === 'comebackBonus' && this.wins(p) < this.wins(q)) L.push([`${stage.name}: fewer stages won`, 100]);
+      if (E === 'highPowerPenalty' && pow[p] >= 500) L.push([`${stage.name}: printed Power 500 or more`, -100]);
+      if (E === 'attackerBonus' && p === b.attacker) L.push([`${stage.name}: launched here`, 100]);
+      if (E === 'defenderBonus' && p === b.defender) L.push([`${stage.name}: was here first`, 100]);
+      if (E === 'allyBonus') {
         const allies = this.onField(p).filter(f => f.uid !== b.uid).length;
-        if (allies) lines.push([`${stage.name}: ${allies} ally${allies > 1 ? ' fighters' : ''} on the field`, 100 * allies]);
+        if (allies) L.push([`${stage.name}: ${allies} ally${allies > 1 ? ' fighters' : ''} on the field`, 100 * allies]);
       }
-      // your items
+      // items
+      const pellet = this.has(q, 'power-pellet');
+      const ctx = { p, q, me, opp, myClass, oppClass, myPow: pow[p], oppPow: pow[q], mine, theirs, att: p === b.attacker, def: p === b.defender };
       for (const rec of b.played[p]) {
-        const it = IT[rec.itemId];
-        if (rec.cancelled) { lines.push([`${it.name} (cancelled)`, 0]); continue; }
-        let v = null;
-        if (it.effect === 'classBoost') v = myClass === it.class ? 150 : 50;
-        if (it.effect === 'flat') v = it.amount;
-        if (it.effect === 'lowPowerBoost') v = myPow <= 450 ? 100 : 50;
-        if (it.effect === 'attackerBoost') v = p === b.attacker ? 100 : 0;
-        if (it.effect === 'defenderBoost') v = p === b.defender ? 100 : 0;
-        if (it.effect === 'comebackBoost') v = 150;
-        if (it.effect === 'advantageBoost') v = mine.amount > 0 ? 150 : 0;
-        if (it.effect === 'underdogBoost') v = theirs.amount > 0 ? 150 : 0;
-        if (v !== null) lines.push([it.name, v]);
+        const it = this.itemOf(rec);
+        const label = rec.copyOf ? `Weapon Get (${it.name})` : IT[rec.itemId].sig === 'command-menu' ? `Command Menu: ${COMMANDS[rec.choice].name}` : IT[rec.itemId].name;
+        if (rec.cancelled) { L.push([`${IT[rec.itemId].name} (cancelled)`, 0]); continue; }
+        const { self, pen } = this.itemPower(rec, it, ctx);
+        if (self !== null) L.push(pellet && self > 0 ? [`${label} (Power Pellet: no effect)`, 0] : [label, self]);
+        if (pen) penalties[q].push({ label, v: pen });
       }
-      // the opponent's Lightning
-      for (const rec of this.active(q, 'weakenOpponent')) lines.push([`${IT[rec.itemId].name} (from opponent)`, -100]);
-      out[p] = { lines, total: lines.reduce((sum, [, v]) => sum + v, 0) };
     }
+    // Power-lowering items land now: blocked by Megavitamins / Belly Armor, turned back by Reflector / Bounce
+    for (const p of sides) {
+      const q = this.other(p);
+      const immune = this.has(p, 'megavitamins') ? 'Megavitamins' : this.has(p, 'belly-armor') ? 'Belly Armor' : null;
+      const reflect = this.has(p, 'reflector') ? 'Reflector' : this.has(p, 'command-menu', 'bounce') ? 'Bounce' : null;
+      for (const { label, v } of penalties[p]) {
+        if (immune) lines[p].push([`${label} (blocked by ${immune})`, 0]);
+        else if (reflect) lines[q].push([`${label} (turned back by ${reflect})`, -v]);
+        else lines[p].push([`${label} (from opponent)`, -v]);
+      }
+    }
+    for (const p of sides) out[p] = { lines: lines[p], total: lines[p].reduce((sum, [, v]) => sum + v, 0) };
     return out;
   }
+
+  // What one played item is worth: self = Power for its owner (null = no line), pen = Power taken from the opponent.
+  itemPower(rec, it, c) {
+    const b = this.battle;
+    const k = this.effOf(rec);
+    const pl = this.players[c.p], ql = this.players[c.q];
+    const self = v => ({ self: v, pen: 0 });
+    const hit = (v, s = null) => ({ self: s, pen: v });
+    const usedBefore = pl.items.used.filter(id => id !== rec.itemId).length;
+    switch (k) {
+      case 'classBoost': return self(c.myClass === it.class ? 150 : 50);
+      case 'flat': return self(it.amount);
+      case 'lowPowerBoost': return self(c.myPow <= 450 ? 100 : 50);
+      case 'attackerBoost': return self(c.att ? 100 : 0);
+      case 'defenderBoost': return self(c.def ? 100 : 0);
+      case 'comebackBoost': return self(150);
+      case 'advantageBoost': return self(c.mine.amount > 0 ? 150 : 0);
+      case 'underdogBoost': return self(c.theirs.amount > 0 ? 150 : 0);
+      case 'weakenOpponent': return hit(100);
+      // signature items
+      case 'golden-banana': return self(100 + (c.def ? 50 : 0));
+      case 'master-sword': return self(100);
+      case 'varia-suit': return self(30);
+      case 'phazon': return hit(80, 50);
+      case 'copy-ability': return self(50);
+      case 'light-ball': return self(c.myPow < c.oppPow ? 150 : 100);
+      case 'poltergust': return self(50);
+      case 'paulas-prayer': return hit(Math.min(160, 40 * ql.items.used.length));
+      case 'blue-falcon': return self(c.att ? 120 : 0);
+      case 'sing': return hit(100);
+      case 'golden-turnip': case 'judge': return self(rec.value);
+      case 'flower-power': return self(70);
+      case 'koopa-troop': return self(Math.min(120, 40 * (3 - this.defeatedCount(c.p))));
+      case 'climbing-partner': return self(60);
+      case 'triforce-of-wisdom': return self(60);
+      case 'megavitamins': return self(50);
+      case 'volt-tackle': return self(200);
+      case 'falchion': return self(c.oppClass === 'Heavy' ? 150 : 50);
+      case 'parallel-falchion': return self(this.team(c.p).some(id => id === 'marth' || id === 'chrom') ? 100 : 50);
+      case 'fierce-deitys-mask': return self(170);
+      case 'triforce-of-power': return self(this.has(c.q, 'master-sword') ? 0 : 150);
+      case 'mega-stone': case 'three-sacred-treasures': return self(150);
+      case 'sword-of-seals': return self(c.att ? (b.perfect ? 150 : 100) : 0);
+      case 'shepherds': return self(40 * Math.min(3, this.onField(c.p).filter(f => f.uid !== b.uid).length));
+      case 'galaxia': return self(c.oppClass === 'Swordie' ? 120 : 60);
+      case 'dark-pit-staff': case 'dragon-laser': return hit(c.def ? 100 : 0);
+      case 'paralyzer': return hit(60);
+      case 'wario-waft': return self(200);
+      case 'ragnell': return self(100);
+      case 'switch': return self(30);
+      case 'pk-love': return self(this.team(c.p).includes('ness') ? 150 : 100);
+      case 'chaos-emeralds': return self(Math.min(180, 60 * this.wins(c.p)));
+      case 'masked-dedede': return self(100 + (c.def ? 100 : 0));
+      case 'pikmin-onion': return self(100 + (c.def ? 50 : 0));
+      case 'aura': return self(60 + (c.theirs.beats ? 120 : 0));
+      case 'wolfen': return self(c.opp.id === 'fox' || c.opp.id === 'falco' ? 150 : 60);
+      case 'deep-breathing': return self(40);
+      case 'star-punch': return self(150);
+      case 'battle-bond': return self(60 + ((pl.stats.fighters.greninja || {}).wins > 0 ? 60 : 0));
+      case 'power-pellet': return self(80);
+      case 'thoron': return self(150);
+      case 'monado-arts': return self(rec.choice === 'buster' ? 120 : rec.choice === 'speed' ? 60 : 0);
+      case 'zapper': return hit(c.att ? 80 : 120);
+      case 'satsui-no-hado': return self(60 + (c.att && b.perfect ? 80 : 0));
+      case 'heat-rush': return self(Math.min(160, 40 * (((pl.stats.fighters.ken || {}).battles || 0) + 1)));
+      case 'limit-break': return self(Math.min(180, 60 * this.defeatedCount(c.p)));
+      case 'dragonstone': return self(50);
+      case 'turf-war': return self(50 * Math.min(3, this.onField(c.p).length + (c.att ? 1 : 0)));
+      case 'meta-ridley': return self(50);
+      case 'vampire-killer': return self(100);
+      case 'holy-water': return hit(60);
+      case 'belly-armor': return self(80);
+      case 'revenge': return self(b.played[c.q].length ? 120 : 0);
+      case 'petey-piranha': return self(c.myPow < c.oppPow ? 120 : 0);
+      case 'calling-card': return self(30);
+      case 'jinjo-collection': return self(Math.min(160, 20 * (pl.items.used.length + ql.items.used.length)));
+      case 'power-geyser': return self(150);
+      case 'crafting-table': return self(40 * usedBefore);
+      case 'one-winged-angel': return self(200);
+      case 'aegis-core': return self(rec.choice === 'pyra' ? 150 : 80);
+      case 'devil-gene': return self(50);
+      case 'kingdom-key': return self(100);
+      case 'command-menu': {
+        const o = rec.choice;
+        if (o === 'oomph') return self(100);
+        if (o === 'kaboom') return hit(100);
+        if (o === 'kaclang') return self(30);
+        if (o === 'acceleratle') return self(60);
+        if (o === 'magic-burst') return self(180);
+        if (o === 'psyche-up') return self(c.att ? 120 : 80);
+        if (o === 'zap') return hit(60);
+        return { self: null, pen: 0 };
+      }
+      case 'cappy': return { self: null, pen: 0 };
+      default: return { self: null, pen: 0 }; // effects that aren't Power (Poké Ball, Timer, Fairy Bottle, …)
+    }
+  }
+
+  // Does this side win ties this battle (Monado Speed, Mythra, Acceleratle)?
+  winsTies(p) { return this.has(p, 'monado-arts', 'speed') || this.has(p, 'aegis-core', 'mythra') || this.has(p, 'command-menu', 'acceleratle'); }
+
+  // Where a battling fighter goes afterwards: 'unused' (back to hand), 'resting' or 'defeated', with a note.
+  fateOf(p, fighterId, won) {
+    const E = this.stageEffect();
+    if (!won) {
+      if (E === 'noDefeat') return ['unused', ''];
+      if (this.active(p, 'surviveDefeat').length) return [this.restsAfter(p) ? 'resting' : 'unused', ' (Fairy Bottle)'];
+      if (this.has(p, 'monado-arts', 'shield')) return ['unused', ' (Monado Shield)'];
+      if (this.has(p, 'command-menu', 'kaclang')) return ['unused', ' (Kaclang)'];
+      if (this.has(p, 'climbing-partner')) return ['resting', ' (Climbing Partner: they rest instead)'];
+      if (this.players[p].revive[fighterId]) { delete this.players[p].revive[fighterId]; return ['unused', ' (Meta Ridley: he comes back)']; }
+      return ['defeated', ''];
+    }
+    if (this.has(p, 'volt-tackle')) return ['defeated', ' (Volt Tackle takes Pichu out too)'];
+    if (this.restsAfter(p)) return ['resting', ' and rests'];
+    return ['unused', ''];
+  }
+  restsAfter(p) { return this.has(p, 'fierce-deitys-mask') || this.has(p, 'thoron') || this.has(p, 'aegis-core', 'pyra') || this.has(p, 'command-menu', 'magic-burst'); }
+
+  sendFighter(p, fighterId, where) { this.players[p].fighters[where].push(fighterId); }
 
   resolveBattle() {
     const b = this.battle;
     const stage = ST[b.stageId];
+    const E = this.stageEffect();
     const score = this.scoreBattle();
     const [ta, td] = [score[b.attacker].total, score[b.defender].total];
     for (const p of [b.attacker, b.defender]) {
@@ -644,43 +1019,65 @@ class Game {
       st.battles++;
       this.fstat(p, b.fighters[p]).battles++;
       st.bestTotal = Math.max(st.bestTotal, score[p].total);
-      st.bonusTotal += score[p].total - (stage.effect === 'noPrintedPower' ? 0 : F[b.fighters[p]].power);
+      st.bonusTotal += score[p].total - (E === 'noPrintedPower' ? 0 : F[b.fighters[p]].power);
+      if (this.has(p, 'meta-ridley')) this.players[p].revive.ridley = true;
     }
-    if (stage.effect === 'doubleKO') return this.resolveDoubleKO(score);
+    const notes = [];
+    if (E !== ST[b.stageId].effect && ST[b.stageId].text) notes.push(`Kingdom Key: ${stage.name}'s text is ignored.`);
+    // Dracula's Castle: a double KO, unless one side's Vampire Killer wins it outright
+    const vk = [0, 1].filter(p => this.has(p, 'vampire-killer'));
     let winner;
-    if (ta === td) winner = b.defender; // the fighter that was there first
-    else if (stage.effect === 'lowerWins') winner = ta < td ? b.attacker : b.defender;
+    if (E === 'doubleKO') {
+      if (vk.length !== 1) return this.resolveDoubleKO(score);
+      winner = vk[0];
+      notes.push(`Vampire Killer: ${F[b.fighters[winner]].name} defeats the curse of ${stage.name} and wins.`);
+    } else if (ta === td) {
+      const ties = [0, 1].filter(p => this.winsTies(p));
+      winner = ties.length === 1 ? ties[0] : b.defender; // otherwise the fighter that was there first
+      if (ties.length === 1) notes.push(`${F[b.fighters[winner]].name} wins the tie.`);
+    } else if (E === 'lowerWins') winner = ta < td ? b.attacker : b.defender;
     else winner = ta > td ? b.attacker : b.defender;
     const loser = this.other(winner);
     const slot = this.slot(b.uid);
     const wf = b.fighters[winner];
     const lf = b.fighters[loser];
+    this.players[winner].lastResult[wf] = 'won';
+    this.players[loser].lastResult[lf] = 'lost';
+    // Divine Pulse: Byleth turns back time instead of losing
+    if (this.has(loser, 'divine-pulse')) return this.rewindBattle(score, winner, loser);
+    for (const p of [0, 1]) if (this.has(p, 'deep-breathing')) {
+      const id = b.fighters[p];
+      this.players[p].powerMods[id] = (this.players[p].powerMods[id] || 0) + 40;
+      notes.push(`Deep Breathing: ${F[id].name}'s printed Power goes up 40 for the rest of the game.`);
+    }
     this.players[winner].stats.battlesWon++;
     this.fstat(winner, wf).wins++;
-    const survives = stage.effect === 'noDefeat' || this.active(loser, 'surviveDefeat').length > 0;
-    if (!survives) { this.players[winner].stats.kos++; this.fstat(winner, wf).kos++; }
-    this.players[winner].fighters.unused.push(wf);
-    const saved = stage.effect === 'noDefeat' || this.active(loser, 'surviveDefeat').length > 0;
-    if (saved) {
-      this.players[loser].fighters.unused.push(lf);
-    } else {
-      this.players[loser].fighters.defeated.push(lf);
-    }
+    const [lwhere, lnote] = this.fateOf(loser, lf, false);
+    const [wwhere, wnote] = this.fateOf(winner, wf, true);
+    const saved = lwhere !== 'defeated';
+    if (!saved) { this.players[winner].stats.kos++; this.fstat(winner, wf).kos++; }
+    this.sendFighter(winner, wf, wwhere);
+    this.sendFighter(loser, lf, lwhere);
+    if (wnote) notes.push(`${F[wf].name}${wwhere === 'defeated' ? ' is defeated' : ''}${wnote}.`);
     this.players[winner].stages.won.push(slot.stageId);
     this.field = this.field.filter(f => f.uid !== b.uid);
     for (const pl of this.players) delete pl.peeks[b.uid];
     this.say(`${F[wf].name} ${score[winner].total} vs ${F[lf].name} ${score[loser].total}. ${this.name(winner)} wins ${stage.name}!` +
-      (saved ? ` ${F[lf].name} isn't defeated${stage.effect === 'noDefeat' ? '' : ' (Fairy Bottle)'}.` : ` ${F[lf].name} is defeated.`));
+      (saved ? ` ${F[lf].name} isn't defeated${lnote || (E === 'noDefeat' ? '' : '')}.` : ` ${F[lf].name} is defeated.`) +
+      (notes.length ? ` ${notes.join(' ')}` : ''));
     let stolen = null;
-    if (stage.effect === 'stealItem' && this.players[loser].items.unused.length) {
+    const steal = why => {
       const pool = this.players[loser].items.unused;
+      if (!pool.length) return;
       const taken = pool[Math.floor(this.rng() * pool.length)];
       this.players[loser].items.unused = pool.filter(id => id !== taken);
       this.players[winner].items.unused.push(taken);
       stolen = taken;
-      this.say(`${this.name(winner)} takes ${IT[taken].name} from ${this.name(loser)}.`);
-    }
-    this.events.push({ type: 'battleResult', winner, loser, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: !saved, stolen });
+      this.say(`${why}: ${this.name(winner)} takes ${IT[taken].name} from ${this.name(loser)}.`);
+    };
+    if (E === 'stealItem') steal(stage.name);
+    if (this.has(winner, 'calling-card')) steal('Calling Card');
+    this.events.push({ type: 'battleResult', winner, loser, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: !saved, stolen, notes, winnerFate: wwhere, loserFate: lwhere });
     this.lastBattle = { winner, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker };
     this.battle = null;
     this.phase = 'turn';
@@ -698,18 +1095,34 @@ class Game {
     this.endTurn();
   }
 
+  // Divine Pulse: no one wins, Byleth goes back to the hand, and the other fighter holds the stage.
+  rewindBattle(score, winner, loser) {
+    const b = this.battle;
+    const slot = this.slot(b.uid);
+    const wf = b.fighters[winner], lf = b.fighters[loser];
+    this.players[loser].fighters.unused.push(lf);
+    slot.occupant = winner === b.defender ? slot.occupant : { player: winner, fighterId: wf, order: ++this.order };
+    this.say(`Divine Pulse! ${F[lf].name} turns back time: nobody wins ${ST[b.stageId].name}. ${F[lf].name} goes back to ${this.name(loser)}'s hand and ${F[wf].name} holds the stage.`);
+    this.events.push({ type: 'battleResult', winner: null, loser: null, rewind: true, rewinder: loser, score, stageId: b.stageId, fighters: b.fighters, attacker: b.attacker, defeated: false, notes: [] });
+    this.lastBattle = { winner: null, rewind: true, score, stageId: b.stageId, fighters: b.fighters, attacker: b.attacker };
+    this.battle = null;
+    this.phase = 'turn';
+    this.endTurn();
+  }
+
   // Dracula's Castle: both fighters are defeated and nobody takes the stage.
   resolveDoubleKO(score) {
     const b = this.battle;
     const stage = ST[b.stageId];
-    const fairy = p => this.active(p, 'surviveDefeat').length > 0;
-    const saved = [fairy(0), fairy(1)];
-    for (const p of [0, 1]) (saved[p] ? this.players[p].fighters.unused : this.players[p].fighters.defeated).push(b.fighters[p]);
+    const fates = [0, 1].map(p => this.fateOf(p, b.fighters[p], false));
+    const saved = fates.map(([where]) => where !== 'defeated');
+    for (const p of [0, 1]) { this.sendFighter(p, b.fighters[p], fates[p][0]); this.players[p].lastResult[b.fighters[p]] = 'lost'; }
     for (const p of [0, 1]) if (!saved[p]) { this.players[1 - p].stats.kos++; this.fstat(1 - p, b.fighters[1 - p]).kos++; }
     this.field = this.field.filter(f => f.uid !== b.uid);
     for (const pl of this.players) delete pl.peeks[b.uid];
-    this.say(`Double KO on ${stage.name}! ${F[b.fighters[0]].name} and ${F[b.fighters[1]].name} are both defeated, and nobody wins the stage.`);
-    const result = { winner: null, loser: null, doubleKO: true, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: true, saved, stolen: null };
+    const fate = p => saved[p] ? `${F[b.fighters[p]].name} survives${fates[p][1]}` : `${F[b.fighters[p]].name} is defeated`;
+    this.say(`Double KO on ${stage.name}! ${saved[0] || saved[1] ? `${fate(b.attacker)}, and ${fate(b.defender)}.` : `${F[b.fighters[0]].name} and ${F[b.fighters[1]].name} are both defeated.`} Nobody wins the stage.`);
+    const result = { winner: null, loser: null, doubleKO: true, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: true, saved, savedBy: fates.map(f => f[1].replace(/^ \(|\)$/g, '')), stolen: null };
     this.events.push({ type: 'battleResult', ...result });
     this.lastBattle = result;
     this.battle = null;
@@ -737,7 +1150,8 @@ class Game {
       turn: this.turn,
       luckMode: this.luckMode,
       stageArt: this.stageArt,
-      settings: { itemBudget: this.s.itemBudget, powerBudget: this.s.powerBudget, winsNeeded: this.s.winsNeeded, classWheel: this.s.classWheel, maxMissStreak: this.s.maxMissStreak },
+      extraTurn: this.extraTurn,
+      settings: { maxSignatures: this.s.maxSignatures, itemBudget: this.s.itemBudget, powerBudget: this.s.powerBudget, winsNeeded: this.s.winsNeeded, classWheel: this.s.classWheel, maxMissStreak: this.s.maxMissStreak },
       winner: this.winner,
       endReason: this.endReason,
       refillBy: this.refillBy,
@@ -758,7 +1172,11 @@ class Game {
           fighters: { unused: mine ? pl.fighters.unused : null, unusedCount: pl.fighters.unused.length, resting: pl.fighters.resting, defeated: pl.fighters.defeated },
           missStreak: pl.missStreak,
           stages: { unused: mine ? pl.stages.unused : null, unusedCount: pl.stages.unused.length, won: pl.stages.won },
-          items: { unused: mine ? pl.items.unused : null, unusedCount: pl.items.unused.length, used: pl.items.used },
+          items: { unused: mine || this.players[viewer]?.seesItems ? pl.items.unused : null, unusedCount: pl.items.unused.length, used: pl.items.used },
+          powerMods: pl.powerMods,
+          revive: pl.revive,
+          seesItems: pl.seesItems,
+          lastResult: pl.lastResult,
         };
       }),
       launch: this.publicLaunch(),
@@ -772,6 +1190,10 @@ class Game {
         perfect: this.battle.perfect,
         autoLanded: this.battle.autoLanded,
         played: this.battle.played,
+        blocked: this.battle.blocked,
+        heroOptions: viewer === 0 || viewer === 1 ? { [viewer]: this.battle.heroOptions[viewer] } : {},
+        classes: { 0: this.classOf(0), 1: this.classOf(1) },
+        stageTextOff: this.stageEffect() !== (ST[this.battle.stageId].effect || null),
         toAct: this.battle.toAct,
         maxItems: this.battle.maxItems,
         playable: viewer === this.battle.toAct ? this.players[viewer].items.unused.filter(id => this.canPlayItem(viewer, id)) : [],
@@ -785,4 +1207,4 @@ class Game {
   }
 }
 
-module.exports = { Game, RuleError, FIGHTERS, STAGES, ITEMS, SETTINGS };
+module.exports = { Game, RuleError, FIGHTERS, STAGES, ITEMS, SETTINGS, COMMANDS, CHOICES };

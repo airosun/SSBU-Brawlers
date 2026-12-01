@@ -221,7 +221,14 @@ test('item data uses only effects the engine knows', () => {
   const known = new Set(['classBoost', 'cancelAdvantage', 'flat', 'lowPowerBoost', 'attackerBoost', 'defenderBoost', 'comebackBoost', 'changeClass', 'doubleOwnStageBonus', 'cancelItem', 'warp', 'pitfall', 'peek',
     'advantageBoost', 'underdogBoost', 'weakenOpponent', 'surviveDefeat', 'swapPower', 'noStageBonus']);
   ITEMS.forEach(i => assert.ok([1, 2, 3].includes(i.cost), `${i.id} has a cost`));
-  ITEMS.forEach(i => assert.ok(known.has(i.effect), i.id));
+  ITEMS.forEach(i => assert.ok(known.has(i.effect) || (i.signature && i.effect === 'sig'), i.id));
+});
+
+test('every fighter has exactly one signature item', () => {
+  const { FIGHTERS } = require('../src/engine');
+  const sigs = ITEMS.filter(i => i.signature);
+  for (const f of FIGHTERS) assert.equal(sigs.filter(i => i.fighter === f.id).length, 1, f.id);
+  assert.equal(sigs.length, FIGHTERS.length);
 });
 
 test('recall rule: with an empty hand you launch a standing fighter instead of passing', () => {

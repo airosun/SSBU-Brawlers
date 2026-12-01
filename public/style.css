@@ -545,3 +545,16 @@ img.cicon{filter:invert(1);object-fit:contain}
 @keyframes skullin{to{opacity:1;transform:scale(1) rotate(0)}}
 .dko-fighter.saved .dko-pic{box-shadow:0 0 0 4px var(--ok),0 0 20px rgba(94,224,138,.6)}
 @media (prefers-reduced-motion:reduce){.bat{display:none}}
+
+/* signature items */
+.icard.sig{position:relative;box-shadow:0 0 0 2px #e8c35a,0 0 14px rgba(232,195,90,.35)}
+.icard.sig.sel{box-shadow:0 0 0 3px #ffd75e,0 0 22px rgba(255,215,94,.6)}
+.sig-tag{display:inline-block;font-size:11px;font-weight:800;color:#2a1a00;background:linear-gradient(90deg,#f3d27a,#d9a93a);border-radius:999px;padding:1px 8px;margin:2px 0;width:fit-content}
+.sig-line{display:block;color:#e8c35a;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sig-section{border:1px solid rgba(232,195,90,.45);border-radius:12px;padding:8px 12px 4px;margin:8px 0 14px;background:rgba(232,195,90,.06)}
+.sig-section h3{margin:4px 0 8px;color:#e8c35a}
+.sigbtn{border-color:#e8c35a!important;color:#f3d27a}
+.sigbtn.on{background:#e8c35a;color:#2a1a00}
+button.sigbtn:not(.ghost){background:linear-gradient(90deg,#f3d27a,#d9a93a);color:#2a1a00}
+.fxcard.sig{box-shadow:0 0 0 3px #e8c35a,0 0 40px rgba(232,195,90,.45)}
+.icard .sig-tag{color:#2a1a00!important;font-size:11px!important;line-height:1.5}

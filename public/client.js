@@ -17,6 +17,11 @@ const seenOccupant = new Map();
 const F = id => D.fighters.find(f => f.id === id);
 const S = id => D.stages.find(s => s.id === id);
 const I = id => D.items.find(i => i.id === id);
+const SIG = fighterId => D.items.find(i => i.signature && i.fighter === fighterId);
+// One item card: signature items get a gold edge and their fighter's name.
+function itemCard(it, { tag = 'div', sel = false, dim = false, attrs = '', extra = '' } = {}) {
+  return `<${tag} class="icard ${it.color} ${it.signature ? 'sig' : ''} ${sel ? 'sel' : ''} ${dim ? 'dim' : ''}" ${attrs} data-hasimg>${imgTag('items', it.id, 'iimg')}<span class="cost">${'●'.repeat(it.cost)}<span class="sr">${it.cost} points</span></span>${it.signature ? `<span class="sig-tag">★ ${esc(F(it.fighter).name)}</span>` : ''}<b>${esc(it.name)}</b><span>${esc(it.text)}</span>${extra}</${tag}>`;
+}
 const chip = cls => `<span class="chip" style="background:var(--${cls})">${classIcon(cls, 13)}${cls}</span>`;
 const send = a => socket.emit('action', a);
 const isMe = p => game && p === game.you;
@@ -67,6 +72,7 @@ function toast(msg) {
 function battleClass(p) {
   const b = game && game.battle;
   if (!b) return null;
+  if (b.classes) return b.classes[p];
   const pb = [...b.played[p]].reverse().find(x => x.class && !x.cancelled);
   return pb ? pb.class : F(b.fighters[p]).class;
 }
@@ -84,7 +90,7 @@ function showClassPicker(itemId) {
       <span>Stage bonus <b class="${bonus > 0 ? 'pos' : bonus < 0 ? 'neg' : ''}">${bonus > 0 ? '+' : ''}${bonus}</b></span><span>${advTxt}</span></button>`;
   };
   const m = document.getElementById('modal');
-  m.innerHTML = `<div class="modal-card" role="dialog" aria-label="Choose a class"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Poké Ball: choose a class</h2><button class="ghost" id="closePick">Cancel</button></div>
+  m.innerHTML = `<div class="modal-card" role="dialog" aria-label="Choose a class"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(I(itemId).name)}: choose a class</h2><button class="ghost" id="closePick">Cancel</button></div>
     <p class="small muted" style="text-align:left">Your fighter counts as this class for the rest of this battle. Their opponent is a <b>${esc(oppClass)}</b> on <b>${esc(st.name)}</b>.</p>
     <div class="classgrid">${CLASS_ORDER.map(preview).join('')}</div></div>`;
   m.hidden = false;
@@ -94,6 +100,38 @@ function showClassPicker(itemId) {
     m.hidden = true;
     ui.scrollToField = true;
     send({ type: 'battleItem', itemId, chosenClass: btn.dataset.class });
+  });
+}
+
+// Items that need a choice before they're played. Weapon Get uses the choice of the item it copies.
+function choiceKind(itemId) {
+  const it = I(itemId);
+  const src = it.sig === 'weapon-get' ? I(game.players[1 - game.you].items.used.slice().reverse().find(id => !I(id).signature && I(id).timing === 'battle') || itemId) : it;
+  if (src.effect === 'changeClass') return 'choose a class';
+  return { switch: 'choose a Pokémon', 'monado-arts': 'choose an Art', 'aegis-core': 'choose Pyra or Mythra', 'command-menu': 'choose a command' }[src.sig] || null;
+}
+const CHOICE_TEXT = {
+  switch: [['Rushdown', 'Squirtle: counts as Rushdown, +30'], ['Grappler', 'Ivysaur: counts as Grappler, +30'], ['Heavy', 'Charizard: counts as Heavy, +30']],
+  'monado-arts': [['buster', 'Buster: +120'], ['shield', "Shield: Shulk can't be defeated this battle"], ['speed', 'Speed: +60, and Shulk wins ties']],
+  'aegis-core': [['pyra', 'Pyra: +150, then she rests'], ['mythra', 'Mythra: +80, and she wins ties']],
+};
+function showChoicePicker(itemId) {
+  const it = I(itemId);
+  if (choiceKind(itemId) === 'choose a class') return showClassPicker(itemId);
+  const opts = it.sig === 'command-menu'
+    ? (game.battle.heroOptions[game.you] || []).map(c => [c, `${D.commands[c].name}: ${D.commands[c].text}`])
+    : CHOICE_TEXT[it.sig];
+  const send1 = v => it.sig === 'switch' ? { chosenClass: v } : { choice: v };
+  const m = document.getElementById('modal');
+  m.innerHTML = `<div class="modal-card" role="dialog" aria-label="${esc(it.name)}"><div class="row" style="justify-content:space-between"><h2 style="margin:0">★ ${esc(it.name)}</h2><button class="ghost" id="closePick">Cancel</button></div>
+    <p class="small muted" style="text-align:left">${esc(it.text)}</p>
+    <div class="classgrid">${opts.map(([v, label]) => `<button class="classpick" data-v="${v}"><b>${esc(label.split(':')[0])}</b><span>${esc(label.split(':').slice(1).join(':').trim())}</span></button>`).join('')}</div></div>`;
+  m.hidden = false;
+  document.getElementById('closePick').onclick = () => (m.hidden = true);
+  m.onclick = e => { if (e.target === m) m.hidden = true; };
+  m.querySelectorAll('[data-v]').forEach(btn => btn.onclick = () => {
+    m.hidden = true; ui.scrollToField = true;
+    send({ type: 'battleItem', itemId, ...send1(btn.dataset.v) });
   });
 }
 
@@ -274,8 +312,17 @@ function playEvent(e) {
   }
   if (e.type === 'itemPlayed') {
     const it = I(e.itemId);
-    const extra = e.cancelledItemId ? `<p><b>Cancels ${esc(I(e.cancelledItemId).name)}!</b></p>` : e.chosenClass ? `<p><b>Now counts as ${esc(e.chosenClass)}.</b></p>` : '';
-    fx(`<div class="fxcard ${isMe(e.player) ? 'fromleft' : 'fromright'} color-${it.color}"><div class="small muted">${who(e.player)} used an item</div>
+    const bits = [];
+    if (e.copyOf) bits.push(`Copies ${esc(I(e.copyOf).name)}!`);
+    if (e.cancelledItemIds && e.cancelledItemIds.length) bits.push(`Cancels ${e.cancelledItemIds.map(id => esc(I(id).name)).join(' and ')}!`);
+    else if (e.cancelledItemId) bits.push(`Cancels ${esc(I(e.cancelledItemId).name)}!`);
+    if (e.pocketed) bits.push(`${esc(I(e.pocketed).name)} goes into the pocket.`);
+    if (e.blocked !== null && e.blocked !== undefined) bits.push(`${who(e.blocked)} can't play items this battle.`);
+    if (e.chosenClass) bits.push(`Now counts as ${esc(e.chosenClass)}.`);
+    if (e.choice) bits.push(it.sig === 'command-menu' ? `${esc(D.commands[e.choice].name)}: ${esc(D.commands[e.choice].text)}` : `${esc((CHOICE_TEXT[it.sig] || []).find(([v]) => v === e.choice)?.[1] || e.choice)}`);
+    if (e.value !== null && e.value !== undefined) bits.push(`Rolled +${e.value}!`);
+    const extra = bits.map(t => `<p><b>${t}</b></p>`).join('');
+    fx(`<div class="fxcard ${isMe(e.player) ? 'fromleft' : 'fromright'} color-${it.color} ${it.signature ? 'sig' : ''}"><div class="small muted">${who(e.player)} used ${it.signature ? `${esc(F(it.fighter).name)}'s signature item` : 'an item'}</div>
       <div data-hasimg>${imgTag('items', it.id, 'fximg')}</div><div class="fxbig" style="font-size:clamp(28px,5vw,44px)">${esc(it.name)}</div><p>${esc(it.text)}</p>${extra}</div>`, 1400);
   }
   if (e.type === 'battleResult' && e.doubleKO) {
@@ -287,12 +334,18 @@ function playEvent(e) {
       const dead = !e.saved || !e.saved[p];
       return `<div class="dko-fighter ${sideCls(p)} ${dead ? 'dead' : 'saved'}"><div class="small"><b>${who(p)}</b></div>
         <div class="dko-pic" data-hasimg style="--c:var(--${f.class})">${imgTag('fighters', f.id, 'dko-img')}${dead ? `<div class="skull">${SKULL_SVG}</div>` : ''}</div>
-        <div class="fname">${esc(f.name)}</div>${chip(f.class)}<div class="small">${dead ? 'Taken out' : 'Saved by Fairy Bottle'}</div></div>`;
+        <div class="fname">${esc(f.name)}</div>${chip(f.class)}<div class="small">${dead ? 'Taken out' : `Saved${e.savedBy && e.savedBy[p] ? ` by ${esc(e.savedBy[p])}` : ''}`}</div></div>`;
     };
     fx(`<div class="fxcard pop dko-card"><div class="small muted">${esc(st.name)}</div>
       <div class="fxbig" style="color:var(--bad)">DOUBLE KO!</div>
       <div class="dko-row">${order.map(card).join('<span class="vs-mark">VS</span>')}</div>
       <p>${out.length === 2 ? 'The battle ends with both fighters taken out. Nobody wins the stage.' : out.length === 1 ? `${esc(F(e.fighters[out[0]]).name)} is taken out. Nobody wins the stage.` : 'Both fighters were saved. Nobody wins the stage.'}</p></div>`, 3600);
+    return;
+  }
+  if (e.type === 'battleResult' && e.rewind) {
+    const f = F(e.fighters[e.rewinder]);
+    fx(`<div class="fxcard pop"><div class="small muted">${esc(S(e.stageId).name)}</div><div class="fxbig" style="color:var(--accent)">DIVINE PULSE!</div>
+      <p>${esc(f.name)} turns back time. Nobody wins the stage; ${esc(f.name)} goes back to ${isMe(e.rewinder) ? 'your' : 'their'} hand and ${esc(F(e.fighters[1 - e.rewinder]).name)} holds the stage.</p></div>`, 2800);
     return;
   }
   if (e.type === 'battleResult') {
@@ -309,7 +362,8 @@ function playEvent(e) {
     fx(`<div class="fxcard pop"><div class="small muted">${esc(st.name)}${st.effect === 'lowerWins' ? ' · lower total wins' : ''}</div>
       <div class="fxbig" style="font-size:clamp(26px,5vw,40px);color:${isMe(e.winner) ? 'var(--ok)' : 'var(--bad)'}">${isMe(e.winner) ? 'You win the battle!' : `${esc(game.players[e.winner].name)} wins the battle`}</div>
       <div class="result">${order.map(card).join('')}</div>
-      <p class="small">${esc(F(e.fighters[e.loser]).name)} ${e.defeated ? 'is defeated and out of the game.' : "isn't defeated and goes back to its owner's hand."}${e.stolen ? ` ${who(e.winner)} took ${esc(I(e.stolen).name)}!` : ''}</p></div>`, 2600 + 250 * Math.max(...Object.values(e.score).map(x => x.lines.length)));
+      <p class="small">${esc(F(e.fighters[e.loser]).name)} ${e.defeated ? 'is defeated and out of the game.' : e.loserFate === 'resting' ? "isn't defeated; it rests." : "isn't defeated and goes back to its owner's hand."}${e.stolen ? ` ${who(e.winner)} took ${esc(I(e.stolen).name)}!` : ''}</p>
+      ${(e.notes || []).map(n => `<p class="small"><b>${esc(n)}</b></p>`).join('')}</div>`, 2600 + 250 * Math.max(...Object.values(e.score).map(x => x.lines.length)));
   }
   if (e.type === 'gameOver') {
     // after the last battle's animation, show the winner and their MVP
@@ -416,8 +470,11 @@ function renderLoadout() {
   const fightersOk = ui.fighters.length === 3 && power <= budget;
   const stagesOk = Object.keys(ui.stages).length === 3;
   const itemBudget = game.settings.itemBudget;
+  // a signature item leaves with its fighter
+  for (const [c, id] of Object.entries(ui.items)) if (I(id).signature && !ui.fighters.includes(I(id).fighter)) delete ui.items[c];
   const itemCost = Object.values(ui.items).reduce((sum, id) => sum + I(id).cost, 0);
-  const itemsOk = Object.keys(ui.items).length === 3 && itemCost <= itemBudget;
+  const sigCount = Object.values(ui.items).filter(id => I(id).signature).length;
+  const itemsOk = Object.keys(ui.items).length === 3 && itemCost <= itemBudget && sigCount <= (game.settings.maxSignatures || 1);
   const step = Math.min(ui.step, fightersOk ? (stagesOk ? 3 : 2) : 1);
   ui.step = step;
 
@@ -450,7 +507,8 @@ function renderLoadout() {
       <div class="grid">${list.map(f => {
         const sel = ui.fighters.includes(f.id);
         const tooMuch = !sel && (ui.fighters.length >= 3 || power + f.power > budget);
-        return `<button class="card fcard ${sel ? 'sel' : ''} ${tooMuch ? 'dim' : ''}" data-f="${f.id}" data-hasimg>${imgTag('fighters', f.id, 'thumb')}<span><b>${esc(f.name)}</b>${chip(f.class)}<span class="small">#${esc(f.num)} · ${f.power}</span></span></button>`;
+        const sg = SIG(f.id);
+        return `<button class="card fcard ${sel ? 'sel' : ''} ${tooMuch ? 'dim' : ''}" data-f="${f.id}" data-hasimg ${sg ? `title="Signature item: ${esc(sg.name)} (${sg.color}, ${sg.cost} pt). ${esc(sg.text)}"` : ''}>${imgTag('fighters', f.id, 'thumb')}<span><b>${esc(f.name)}</b>${chip(f.class)}<span class="small">#${esc(f.num)} · ${f.power}</span>${sg ? `<span class="sig-line small">★ ${esc(sg.name)}</span>` : ''}</span></button>`;
       }).join('')}</div></div>`;
   } else if (step === 2) {
     // how much a stage gives the picked fighters, and filters by class boost
@@ -480,8 +538,10 @@ function renderLoadout() {
     const q = (ui.itemSearch || '').toLowerCase();
     // a red item that boosts one class shows who on your team it helps
     const helps = it => it.effect === 'classBoost' ? team.filter(f => f.class === it.class) : [];
-    const pass = it => (!q || it.name.toLowerCase().includes(q) || it.text.toLowerCase().includes(q))
+    const pass = it => !it.signature && (!q || it.name.toLowerCase().includes(q) || it.text.toLowerCase().includes(q))
       && (filt === 'all' || (filt === 'team' ? helps(it).length > 0 : it.effect === 'classBoost' && it.class === filt));
+    const sigs = ui.fighters.map(SIG).filter(Boolean);
+    const pickedSig = Object.values(ui.items).find(id => I(id).signature);
     // cost of everything else you've picked, so we can tell which items still fit
     const costWithout = color => Object.entries(ui.items).filter(([c]) => c !== color).reduce((sum, [, id]) => sum + I(id).cost, 0);
     body = `<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">3. Pick 1 item of each color</h2>
@@ -490,6 +550,11 @@ function renderLoadout() {
         <span class="pips-cost">${Array.from({ length: itemBudget }, (_, i) => `<i class="${i < itemCost ? 'on' : ''}"></i>`).join('')}</span>
         <span class="small muted">Each item costs 1 to 3 points. Stronger items cost more.</span></div>
       <p class="muted small">Red items that boost one of your fighters' classes are highlighted. Blue and green items work for any class. Items that would go over the budget are dimmed.</p>
+      <div class="sig-section"><h3>★ Signature items <span class="small muted">· pick at most 1. It takes the slot of its color and only works for its own fighter.</span></h3>
+        <div class="hand-row">${sigs.map(i => {
+          const over = ui.items[i.color] !== i.id && costWithout(i.color) + i.cost > itemBudget;
+          return itemCard(i, { tag: 'button', sel: ui.items[i.color] === i.id, dim: over, attrs: `data-i="${i.id}" data-c="${i.color}"` }); }).join('')}</div>
+        ${pickedSig ? `<p class="small" style="color:var(--ok)">Building around ${esc(F(I(pickedSig).fighter).name)}: ${esc(I(pickedSig).name)}.</p>` : ''}</div>
       <div class="row small" style="gap:6px;margin-bottom:6px"><span class="muted">Show items that boost:</span></div>
       ${classChips('itemFilter', [['team', 'My team']])}
       ${['Red', 'Blue', 'Green'].map(c => {
@@ -525,7 +590,12 @@ function renderLoadout() {
     render();
   });
   $app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { ui.stages[b.dataset.fr] = b.dataset.s; render(); });
-  $app.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { ui.items[b.dataset.c] = b.dataset.i; render(); });
+  $app.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+    const it = I(b.dataset.i);
+    // only one signature item: picking one drops any other
+    if (it.signature) for (const [c, id] of Object.entries(ui.items)) if (c !== it.color && I(id).signature) delete ui.items[c];
+    ui.items[b.dataset.c] = b.dataset.i; render();
+  });
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   on('nextStep', () => { ui.step = step + 1; render(); window.scrollTo(0, 0); });
   on('prevStep', () => { ui.step = step - 1; render(); window.scrollTo(0, 0); });
@@ -550,7 +620,7 @@ function statusText() {
   if (g.phase === 'turn' && myTurn && ui.pickFighter && ui.pickSlot && (g.field.find(x => x.uid === ui.pickSlot) || {}).occupant?.player === you) return 'Double Stand: the smallest zone. Press Space to launch.';
   if (g.phase === 'turn') return myTurn ? (ui.pickFighter && ui.pickSlot ? 'Press Space (or Launch) to start the meter.' : !ui.pickFighter ? 'Your turn: pick a fighter from your hand.' : 'Now pick a stage on the field.') : `${esc(them.name)}'s turn…`;
   if (g.phase === 'launch') return g.launch.player === you ? 'Press Space, click or tap to stop in the yellow zone!' : `${esc(them.name)} is launching…`;
-  if (g.phase === 'reaction') return g.reaction.player === you ? 'Your opponent landed. Play Pitfall to send them back?' : 'Your opponent is deciding whether to react…';
+  if (g.phase === 'reaction') return g.reaction.player === you ? 'Your opponent landed. Play a trap to send them back?' : 'Your opponent is deciding whether to react…';
   if (g.phase === 'battle') return g.battle.toAct === you ? 'Battle! Play an item or pass.' : 'Battle! Waiting for your opponent…';
   if (g.phase === 'over') return g.winner === 'draw' ? 'Draw!' : g.winner === you ? 'You win the game!' : `${esc(them.name)} wins the game.`;
   return '';
@@ -593,7 +663,7 @@ function renderGame() {
         <div class="strip-row">${Array.from({ length: them.fighters.unusedCount }, () => '<div class="token hidden" title="Fighter in hand"></div>').join('')}
           ${them.fighters.resting.map(id => token(id, { side: 'them', out: true, label: 'RESTING' })).join('')}
           ${them.fighters.defeated.map(id => token(id, { side: 'them', out: true, label: 'KO' })).join('')}</div>
-        <span class="small muted">${them.items.unusedCount} item${them.items.unusedCount === 1 ? '' : 's'} · ${them.stages.unusedCount} stage${them.stages.unusedCount === 1 ? '' : 's'} in hand${them.items.used.length ? ` · used: ${them.items.used.map(id => esc(I(id).name)).join(', ')}` : ''}</span></div>
+        <span class="small muted">${them.items.unused ? `Items (Triforce of Wisdom): ${them.items.unused.map(id => `<b>${esc(I(id).name)}</b>`).join(', ') || 'none'}` : `${them.items.unusedCount} item${them.items.unusedCount === 1 ? '' : 's'}`} · ${them.stages.unusedCount} stage${them.stages.unusedCount === 1 ? '' : 's'} in hand${them.items.used.length ? ` · used: ${them.items.used.map(id => esc(I(id).name)).join(', ')}` : ''}${Object.keys(them.revive || {}).length ? ' · Ridley will come back once' : ''}</span></div>
       ${usedPile(them)}
     </div>
 
@@ -607,7 +677,7 @@ function renderGame() {
       ${ll && g.phase !== 'over' ? `<div class="lastlaunch">Last launch: ${who(ll.who)} · ${esc(F(ll.fighterId).name)} <span class="res ${!ll.hit ? 'miss' : ll.perfect ? 'perfect' : 'hit'}">${!ll.hit ? 'MISSED' : ll.perfect ? 'PERFECT' : 'LANDED'}</span></div>` : ''}
       ${g.phase === 'launch' ? meterHtml() : ''}
       ${g.phase === 'battle' ? battleHtml() : ''}
-      ${g.phase === 'reaction' && g.reaction.player === you ? `<div class="row" style="justify-content:center;margin-top:10px"><button id="pit">Play Pitfall</button><button class="ghost" id="nopit">Let it stand</button></div>` : ''}
+      ${g.phase === 'reaction' && g.reaction.player === you ? `<div class="row" style="justify-content:center;margin-top:10px">${trapItems().map(id => `<button data-trap="${id}" title="${esc(I(id).text)}">Play ${esc(I(id).name)}</button>`).join('')}<button class="ghost" id="nopit">Let it stand</button></div>` : ''}
       ${g.phase === 'turn' && myTurn ? turnControls() : ''}
       ${placing ? placeHtml() : ''}
       ${g.phase === 'over' ? `<div class="over-bar"><div class="stats-title ${g.winner === you ? 'win' : g.winner === 'draw' ? '' : 'lose'}" style="font-size:28px">${g.winner === 'draw' ? 'Draw' : g.winner === you ? 'Victory!' : 'Defeat'}</div>
@@ -626,7 +696,7 @@ function renderGame() {
         ${me.missStreak >= g.settings.maxMissStreak ? '<p class="small" style="margin:6px 0 0"><span class="res hit">GUARANTEED</span> You missed ' + g.settings.maxMissStreak + ' times in a row, so your next launch lands automatically.</p>'
           : me.missStreak > 0 ? `<p class="small muted" style="margin:6px 0 0">Misses in a row: ${me.missStreak} of ${g.settings.maxMissStreak}. Resting fighters come back when your hand is empty.</p>` : ''}
         <h3>Items</h3>
-        <div class="hand-row">${me.items.unused.map(id => { const it = I(id); return `<div class="icard ${it.color}">${imgTag('items', id, 'iimg')}<b>${esc(it.name)}</b><span>${esc(it.text)}</span></div>`; }).join('') || '<span class="small muted">No items left</span>'}</div>
+        <div class="hand-row">${me.items.unused.map(id => itemCard(I(id))).join('') || '<span class="small muted">No items left</span>'}</div>
         ${!placing && me.stages.unused.length ? `<h3>Stages in hand</h3><div class="minis" style="gap:0">${me.stages.unused.map(id => `<span title="${esc(S(id).name)}">${stageCard(S(id), { size: 'mini' })}</span>`).join('')}</div>` : ''}
       </div>
       ${usedPile(me)}
@@ -723,7 +793,7 @@ function fieldCard(f) {
   const st = f.stageId ? S(f.stageId) : null;
   const ownHere = f.occupant && f.occupant.player === you;
   // your own stage can be a target too (a Double Stand), just not for the fighter already standing there
-  const clickable = g.phase === 'turn' && g.current === you && (ui.mode === 'warp' || (ui.mode === 'peek' ? !f.faceUp : !(ownHere && ui.pickFighter === f.occupant.fighterId)));
+  const clickable = g.phase === 'turn' && g.current === you && (ui.mode === 'warp' || ui.mode === 'wind' || (ui.mode === 'peek' ? !f.faceUp : !(ownHere && ui.pickFighter === f.occupant.fighterId)));
   const isTarget = (g.launch && g.launch.uid === f.uid) || (g.battle && g.battle.uid === f.uid);
   // animations play once: deal when a card first appears, flip when it first turns face up
   const deal = !seenSlots.has(f.uid) ? (isMe(f.placedBy) ? 'bottom' : 'top') : null; seenSlots.add(f.uid);
@@ -750,11 +820,18 @@ function turnControls() {
   const me = game.players[game.you];
   const trophy = me.items.unused.find(id => I(id).effect === 'peek');
   const warp = me.items.unused.find(id => I(id).effect === 'warp');
-  const hint = ui.mode === 'peek' ? 'Click a face-down stage to look at it.' : ui.mode === 'warp' ? (ui.warpFrom ? 'Now click an empty stage to move to.' : 'Click one of your standing fighters.') : 'Pick a fighter and a stage, then press <kbd>Space</kbd> or Launch.';
+  const alive = id => me.fighters.unused.includes(id) || me.fighters.resting.includes(id) || game.field.some(f => f.occupant && f.occupant.player === game.you && f.occupant.fighterId === id);
+  const wind = me.items.unused.find(id => I(id).sig === 'wind-waker' && alive('toon-link'));
+  const comet = me.items.unused.find(id => I(id).sig === 'comet-observatory' && alive('rosalina-and-luma')) && game.field.some(f => !f.faceUp && !f.stageId);
+  const ls = launchSig(ui.pickFighter);
+  const hint = ui.mode === 'peek' ? 'Click a face-down stage to look at it.' : ui.mode === 'warp' || ui.mode === 'wind' ? (ui.warpFrom ? 'Now click an empty stage to move to.' : 'Click one of your standing fighters.') : 'Pick a fighter and a stage, then press <kbd>Space</kbd> or Launch.';
   return `<div class="row" style="margin-top:14px">
-    <button id="go" ${ui.pickFighter && ui.pickSlot && !ui.mode ? '' : 'disabled'}>Launch${ui.pickFighter ? ` ${esc(F(ui.pickFighter).name)}` : ''}</button>
+    <button id="go" ${ui.pickFighter && ui.pickSlot && !ui.mode ? '' : 'disabled'}>Launch${ui.pickFighter ? ` ${esc(F(ui.pickFighter).name)}` : ''}${ls && ui.useSig ? ` + ${esc(I(ls).name)}` : ''}</button>
+    ${ls ? `<button class="ghost sigbtn ${ui.useSig ? 'on' : ''}" id="useSig" title="${esc(I(ls).text)}">★ ${ui.useSig ? 'Using' : 'Use'} ${esc(I(ls).name)}</button>` : ''}
     ${trophy ? `<button class="ghost" id="peek">${ui.mode === 'peek' ? 'Cancel' : 'Use Assist Trophy'}</button>` : ''}
     ${warp ? `<button class="ghost" id="warp">${ui.mode === 'warp' ? 'Cancel' : 'Use Warp Star'}</button>` : ''}
+    ${wind ? `<button class="ghost sigbtn" id="wind" title="${esc(I(wind).text)}">${ui.mode === 'wind' ? 'Cancel' : '★ Use Wind Waker'}</button>` : ''}
+    ${comet ? `<button class="ghost sigbtn" id="comet" title="${esc(I(me.items.unused.find(id => I(id).sig === 'comet-observatory')).text)}">★ Use Comet Observatory</button>` : ''}
     <span class="small muted">${hint}</span></div>`;
 }
 
@@ -778,22 +855,23 @@ function battleHtml() {
   const key = `${b.uid}:${b.fighters[0]}:${b.fighters[1]}`;
   const lead = p => { const a = b.score[p].total, o = b.score[1 - p].total; return lowerWins ? a < o || (a === o && p === b.defender) : a > o || (a === o && p === b.defender); };
   const side = p => { const f = F(b.fighters[p]); return `<div class="fighter ${sideCls(p)} ${lead(p) ? 'leading' : ''}"><div class="small"><b>${who(p)}</b> · ${p === b.attacker ? 'launched' : 'defending'}${lead(p) ? ' · <b>winning</b>' : ''}</div>
-    <div class="fname">${esc(f.name)}</div>${battleClass(p) !== f.class ? `<s class="small muted">${f.class}</s> → ${chip(battleClass(p))} <span class="small">(Poké Ball)</span>` : chip(f.class)}
+    <div class="fname">${esc(f.name)}</div>${battleClass(p) !== f.class ? `<s class="small muted">${f.class}</s> → ${chip(battleClass(p))}` : chip(f.class)}
+    ${b.blocked && b.blocked[p] ? `<div class="small neg">Can't play items (${esc(b.blocked[p])})</div>` : ''}
     ${scoreList(b.score[p].lines, b.score[p].total, `${key}:${p}`)}</div>`; };
   const mine = b.toAct === you;
   return `<div style="margin-top:12px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Battle on ${esc(st.name)}</h2><button class="ghost" id="wheelBtn2">Class wheel</button></div>
-    <p class="small muted">${st.text ? `${esc(st.text)} · ` : ''}${b.autoLanded ? 'Auto-landed: −30 for the fighter that launched · ' : ''}up to ${b.maxItems} item${b.maxItems === 1 ? '' : 's'} each · ties go to the defender</p>
+    <p class="small muted">${st.text ? (b.stageTextOff ? `<s>${esc(st.text)}</s> (Kingdom Key) · ` : `${esc(st.text)} · `) : ''}${b.autoLanded ? 'Auto-landed: −30 for the fighter that launched · ' : ''}up to ${b.maxItems} item${b.maxItems === 1 ? '' : 's'} each · ties go to the defender</p>
     <div class="versus">${side(you)}<div class="vs">VS</div>${side(1 - you)}</div>
-    ${mine ? `<h3>Your move</h3><div class="row">${b.playable.map(id => I(id).effect === 'changeClass'
-      ? `<button data-pokeball="${id}" title="${esc(I(id).text)}">Play ${esc(I(id).name)} (choose a class)</button>`
-      : `<button data-item="${id}" title="${esc(I(id).text)}">Play ${esc(I(id).name)}</button>`).join('')}<button class="ghost" id="pass">Pass</button></div>` : ''}</div>`;
+    ${mine ? `<h3>Your move</h3><div class="row">${b.playable.map(id => {
+      const it = I(id), kind = choiceKind(id);
+      return `<button class="${it.signature ? 'sigbtn' : ''}" ${kind ? `data-choose="${id}"` : `data-item="${id}"`} title="${esc(it.text)}">${it.signature ? '★ ' : ''}Play ${esc(it.name)}${kind ? ` (${kind})` : ''}</button>`; }).join('')}<button class="ghost" id="pass">Pass</button></div>` : ''}</div>`;
 }
 
 function lastBattleHtml(lb) {
   const you = game.you;
   const tbl = p => `<table>${lb.score[p].lines.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${v > 0 ? '+' : ''}${v}</td></tr>`).join('')}<tr class="total"><td>Total</td><td>${lb.score[p].total}</td></tr></table>`;
   return `<div class="panel"><h2>Last battle: ${esc(S(lb.stageId).name)}</h2>
-    <p><b style="color:${lb.winner === you ? 'var(--ok)' : 'var(--bad)'}">${lb.winner === you ? 'You won' : 'They won'}</b></p>
+    <p><b style="color:${lb.winner === you ? 'var(--ok)' : lb.winner === null || lb.winner === undefined ? 'var(--accent)' : 'var(--bad)'}">${lb.rewind ? 'Rewound by Divine Pulse: nobody won' : lb.doubleKO ? 'Double KO: nobody won' : lb.winner === you ? 'You won' : 'They won'}</b></p>
     <h3 style="color:var(--you)">You</h3>${tbl(you)}<h3 style="color:var(--them)">Them</h3>${tbl(1 - you)}</div>`;
 }
 
@@ -836,7 +914,19 @@ function tryLaunch() {
   if (!game || game.phase !== 'turn' || game.current !== game.you || !ui.pickFighter || !ui.pickSlot || ui.mode) return;
   if (tryLaunch.sent === `${game.turn}|${game.log.length}`) return; // one request per state
   tryLaunch.sent = `${game.turn}|${game.log.length}`;
-  send({ type: 'startLaunch', fighterId: ui.pickFighter, uid: ui.pickSlot });
+  const sig = launchSig(ui.pickFighter);
+  send({ type: 'startLaunch', fighterId: ui.pickFighter, uid: ui.pickSlot, itemId: sig && ui.useSig ? sig : undefined });
+  ui.useSig = false;
+}
+// the unused signature item you can play with this fighter's launch, if any
+function launchSig(fighterId) {
+  const me = game.players[game.you];
+  return fighterId ? (me.items.unused || []).find(id => I(id).timing === 'launch' && I(id).fighter === fighterId) : null;
+}
+function trapItems() {
+  const me = game.players[game.you];
+  const alive = id => (me.fighters.unused || []).includes(id) || me.fighters.resting.includes(id) || game.field.some(f => f.occupant && f.occupant.player === game.you && f.occupant.fighterId === id);
+  return (me.items.unused || []).filter(id => I(id).effect === 'pitfall' || (I(id).sig === 'lloid-trap' && alive('isabelle')));
 }
 
 // Space starts the launch (once a fighter and stage are picked) and stops the meter.
@@ -863,7 +953,10 @@ function bindGame() {
   on('openStats', showStats);
   on('newGame', () => { try { localStorage.removeItem('ssbuSeat'); } catch {} location.reload(); });
   on('wheelBtn2', showWheel);
-  on('pit', () => send({ type: 'pitfall', itemId: game.players[game.you].items.unused.find(id => I(id).effect === 'pitfall') }));
+  $app.querySelectorAll('[data-trap]').forEach(b => b.onclick = () => send({ type: 'pitfall', itemId: b.dataset.trap }));
+  on('useSig', () => { ui.useSig = !ui.useSig; render(); });
+  on('comet', () => send({ type: 'sigBeforeLaunch', itemId: game.players[game.you].items.unused.find(id => I(id).sig === 'comet-observatory') }));
+  on('wind', () => { ui.mode = ui.mode === 'wind' ? null : 'wind'; ui.warpFrom = null; render(); });
   on('nopit', () => send({ type: 'passReaction' }));
   on('pass', () => { ui.scrollToField = true; send({ type: 'battlePass' }); });
   on('go', tryLaunch);
@@ -873,7 +966,7 @@ function bindGame() {
     ui.scrollToField = true; // watch the item land on the battle card
     send({ type: 'battleItem', itemId: b.dataset.item });
   });
-  $app.querySelectorAll('[data-pokeball]').forEach(b => b.onclick = () => showClassPicker(b.dataset.pokeball));
+  $app.querySelectorAll('[data-choose]').forEach(b => b.onclick = () => showChoicePicker(b.dataset.choose));
   $app.querySelectorAll('[data-place]').forEach(b => b.onclick = () => send({ type: 'placeStage', stageId: b.dataset.place }));
   $app.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
     ui.pickFighter = ui.pickFighter === b.dataset.pick ? null : b.dataset.pick;
@@ -884,9 +977,10 @@ function bindGame() {
     const uid = Number(b.dataset.slot);
     const me = game.players[game.you];
     if (ui.mode === 'peek') { send({ type: 'peek', itemId: me.items.unused.find(id => I(id).effect === 'peek'), uid }); ui.mode = null; return; }
-    if (ui.mode === 'warp') {
+    if (ui.mode === 'warp' || ui.mode === 'wind') {
       if (!ui.warpFrom) { ui.warpFrom = uid; return render(); }
-      send({ type: 'warp', itemId: me.items.unused.find(id => I(id).effect === 'warp'), fromUid: ui.warpFrom, toUid: uid });
+      if (ui.mode === 'warp') send({ type: 'warp', itemId: me.items.unused.find(id => I(id).effect === 'warp'), fromUid: ui.warpFrom, toUid: uid });
+      else send({ type: 'sigBeforeLaunch', itemId: me.items.unused.find(id => I(id).sig === 'wind-waker'), fromUid: ui.warpFrom, toUid: uid });
       ui.mode = null; ui.warpFrom = null; return;
     }
     ui.pickSlot = ui.pickSlot === uid ? null : uid; render();

@@ -7,7 +7,7 @@ const http = require('http');
 const crypto = require('crypto');
 const express = require('express');
 const { Server } = require('socket.io');
-const { Game, RuleError, FIGHTERS, STAGES, ITEMS, SETTINGS } = require('./src/engine');
+const { Game, RuleError, FIGHTERS, STAGES, ITEMS, SETTINGS, COMMANDS } = require('./src/engine');
 const cpu = require('./src/cpu');
 
 const app = express();
@@ -15,7 +15,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/api/data', (_req, res) => res.json({ fighters: FIGHTERS, stages: STAGES, items: ITEMS, settings: SETTINGS }));
+app.get('/api/data', (_req, res) => res.json({ fighters: FIGHTERS, stages: STAGES, items: ITEMS, settings: SETTINGS, commands: COMMANDS }));
 app.get('/healthz', (_req, res) => res.send('ok'));
 
 const rooms = new Map(); // code -> room

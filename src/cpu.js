@@ -1,7 +1,7 @@
 // CPU opponent. It decides from the same view a human gets (no peeking at
 // hidden cards), plus the public battle scoring, and returns one action at a time.
 
-const { Game, FIGHTERS, STAGES, ITEMS, SETTINGS } = require('./engine');
+const { Game, FIGHTERS, STAGES, ITEMS, SETTINGS, CHOICES } = require('./engine');
 
 const F = Object.fromEntries(FIGHTERS.map(f => [f.id, f]));
 const IT = Object.fromEntries(ITEMS.map(i => [i.id, i]));
@@ -78,6 +78,7 @@ function buildLoadout(rng = Math.random, budget = SETTINGS.powerBudget) {
   // items: a rough value for this team, then the best trio that fits the item budget
   const stageBonusTotal = stages.reduce((sum, st) => sum + classes.reduce((a, c) => a + Math.max(0, st.bonus[c]), 0), 0);
   const itemValue = it => {
+    if (it.signature) return 95 + it.cost * 10; // built for this fighter
     switch (it.effect) {
       case 'classBoost': return 50 + 100 * (counts[it.class] || 0) / 3 + (it.class === mainClass ? 20 : 0);
       case 'lowPowerBoost': return 50 + 50 * lowCount / 3;
@@ -89,10 +90,13 @@ function buildLoadout(rng = Math.random, budget = SETTINGS.powerBudget) {
       default: return 50;
     }
   };
-  const byColor = c => ITEMS.filter(i => i.color === c);
+  // signature items only for fighters on this team, and at most one of them
+  const teamIds = team.map(f => f.id);
+  const byColor = c => ITEMS.filter(i => i.color === c && (!i.signature || teamIds.includes(i.fighter)));
   let bestItems = null;
   for (const r of byColor('Red')) for (const bl of byColor('Blue')) for (const g of byColor('Green')) {
     if (r.cost + bl.cost + g.cost > SETTINGS.itemBudget) continue;
+    if ([r, bl, g].filter(i => i.signature).length > (SETTINGS.maxSignatures || 1)) continue;
     const v = itemValue(r) + itemValue(bl) + itemValue(g) + rng() * 25; // a little variety
     if (!bestItems || v > bestItems.v) bestItems = { v, ids: [r.id, bl.id, g.id] };
   }
@@ -138,12 +142,19 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
 
   if (v.phase === 'reaction') {
     const occ = v.field.find(f => f.uid === v.reaction.uid).occupant;
-    const pitfall = me.items.unused.find(id => IT[id].effect === 'pitfall');
+    const pitfall = game.trapsFor(seat)[0];
     const strong = F[occ.fighterId].power >= 500;
     return { action: strong && rng() < D.itemChance ? { type: 'pitfall', itemId: pitfall } : { type: 'passReaction' }, delayMs: think };
   }
 
   if (v.phase === 'turn') {
+    // Comet Observatory: look at every face-down stage before choosing
+    const comet = me.items.unused.find(id => IT[id].sig === 'comet-observatory');
+    if (comet && game.inGame(seat, IT[comet].fighter) && v.field.some(f => !f.faceUp && f.stageId === null)) return { action: { type: 'sigBeforeLaunch', itemId: comet }, delayMs: think };
+    const withSig = action => {
+      const sig = me.items.unused.find(id => IT[id].timing === 'launch' && IT[id].fighter === action.fighterId);
+      return sig && rng() < D.itemChance ? { ...action, itemId: sig } : action;
+    };
     // recall rule: with an empty hand, launch one of the fighters standing on the field
     const fighters = me.fighters.unused.length ? me.fighters.unused : v.field.filter(f => f.occupant && f.occupant.player === seat).map(f => f.occupant.fighterId);
     // stages you can aim at without a Double Stand; if there are none, a Double Stand is the only move
@@ -164,7 +175,7 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
       const t = pick(ownStages, rng);
       const f = fighters.find(id => id !== t.occupant.fighterId) || fighters[0];
       const alt = ownStages.find(x => x.occupant.fighterId !== f) || t;
-      return { action: { type: 'startLaunch', fighterId: f, uid: alt.uid }, delayMs: think };
+      return { action: withSig({ type: 'startLaunch', fighterId: f, uid: alt.uid }), delayMs: think };
     }
     if (best && (best.e > -40 || empties.length === 0)) choice = { fighterId: best.f, uid: best.uid };
     else {
@@ -172,7 +183,7 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
       const f = [...fighters].sort((a, b) => F[b].power - F[a].power)[rng() < 0.6 ? 0 : fighters.length - 1];
       choice = { fighterId: f, uid: (empties.length ? pick(empties, rng) : pick(targets, rng)).uid };
     }
-    return { action: { type: 'startLaunch', ...choice }, delayMs: think };
+    return { action: withSig({ type: 'startLaunch', ...choice }), delayMs: think };
   }
 
   if (v.phase === 'launch') {
@@ -192,32 +203,37 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
     const score = game.scoreBattle(); // public information once the stage is face up
     const lowerWins = STAGES.find(s => s.id === b.stageId).effect === 'lowerWins';
     const ahead = lowerWins ? score[seat].total < score[opp].total : score[seat].total > score[opp].total || (score[seat].total === score[opp].total && b.defender === seat);
-    if (ahead || lowerWins || rng() > D.itemChance) return { action: { type: 'battlePass' }, delayMs: think };
-    // prefer the item that helps most
-    const oppClass = game.classOf(opp);
-    const beatsOpp = Object.keys(SETTINGS.classWheel).find(c => SETTINGS.classWheel[c] === oppClass);
-    const value = id => {
-      const it = IT[id];
-      if (it.effect === 'attackerBoost') return seat === b.attacker ? 100 : 0;
-      if (it.effect === 'defenderBoost') return seat === b.defender ? 100 : 0;
-      if (it.effect === 'lowPowerBoost') return F[b.fighters[seat]].power <= 450 ? 100 : 50;
-      if (it.effect === 'advantageBoost') return game.advantageOf(seat).amount > 0 ? 150 : 0;
-      if (it.effect === 'underdogBoost') return game.advantageOf(opp).amount > 0 ? 150 : 0;
-      if (it.effect === 'weakenOpponent') return 100;
-      if (it.effect === 'surviveDefeat') return 60;
-      if (it.effect === 'swapPower') return F[b.fighters[opp]].power - F[b.fighters[seat]].power;
-      if (it.effect === 'noStageBonus') { const st = STAGES.find(x => x.id === b.stageId); return st.bonus[game.classOf(opp)] - st.bonus[game.classOf(seat)]; }
-      if (it.effect === 'cancelItem') return 120;
-      if (it.effect === 'changeClass') return 100;
-      if (it.effect === 'classBoost') return game.classOf(seat) === it.class ? 150 : 50;
-      if (it.effect === 'comebackBoost') return 150;
-      if (it.effect === 'cancelAdvantage') return 100;
-      if (it.effect === 'doubleOwnStageBonus') return Math.max(0, STAGES.find(s => s.id === b.stageId).bonus[game.classOf(seat)]);
-      return 75;
-    };
-    const itemId = [...playable].sort((a, b2) => value(b2) - value(a))[0];
-    if (value(itemId) <= 0) return { action: { type: 'battlePass' }, delayMs: think };
-    return { action: { type: 'battleItem', itemId, chosenClass: beatsOpp }, delayMs: think };
+    const onDracula = game.stageEffect() === 'doubleKO';
+    if ((ahead && !onDracula) || rng() > D.itemChance) return { action: { type: 'battlePass' }, delayMs: think };
+    // look ahead: play each item (and each of its choices) on a copy of the battle and keep the best
+    const stage = STAGES.find(x => x.id === b.stageId);
+    const margin = sc => lowerWins ? sc[opp].total - sc[seat].total : sc[seat].total - sc[opp].total;
+    const now = margin(score);
+    const oppVK = game.has(opp, 'vampire-killer') && game.stageEffect() === 'doubleKO';
+    let bestPlay = null;
+    for (const itemId of playable) {
+      const it = IT[itemId];
+      const key = it.effect === 'sig' ? it.sig : it.effect;
+      const copied = key === 'weapon-get' ? IT[game.players[opp].lastBattleItem] : null;
+      const k2 = copied ? copied.effect : key;
+      const options = k2 === 'changeClass' ? Object.keys(SETTINGS.classWheel).map(c => ({ chosenClass: c }))
+        : k2 === 'switch' ? CHOICES.switch.map(c => ({ chosenClass: c }))
+        : k2 === 'monado-arts' || k2 === 'aegis-core' ? CHOICES[k2].map(c => ({ choice: c }))
+        : k2 === 'command-menu' ? (b.heroOptions[seat] || []).map(c => ({ choice: c }))
+        : [{}];
+      for (const opt of options) {
+        let gain = margin(game.previewItem(seat, itemId, opt)) - now;
+        // rules that totals don't show
+        if (key === 'vampire-killer' && game.stageEffect() === 'doubleKO') gain += 1000;
+        if (key === 'kingdom-key' && game.stageEffect() === 'doubleKO') gain += 600;
+        if (oppVK && ['cancelItem', 'poltergust', 'pocket', 'witch-time'].includes(k2)) gain += 1000;
+        if (['surviveDefeat', 'divine-pulse', 'climbing-partner', 'meta-ridley'].includes(k2) || opt.choice === 'shield' || opt.choice === 'kaclang') gain += 70;
+        if (key === 'triforce-of-wisdom' || key === 'calling-card') gain += 30;
+        if (!bestPlay || gain > bestPlay.gain) bestPlay = { gain, action: { type: 'battleItem', itemId, ...opt } };
+      }
+    }
+    if (!bestPlay || bestPlay.gain <= 0) return { action: { type: 'battlePass' }, delayMs: think };
+    return { action: bestPlay.action, delayMs: think };
   }
   return null;
 }

@@ -42,6 +42,7 @@
       <li><b>3 different fighters</b> whose Power adds up to <b id="budget">1500</b> or less. Strong fighters cost more of your budget, so a team with one star usually needs a cheaper fighter too.</li>
       <li><b>3 stages:</b> 1 gold, 1 silver and 1 bronze.</li>
       <li><b>3 items:</b> 1 red, 1 blue and 1 green, costing <b id="ibudget">6</b> points or less in total. Each item costs 1 to 3 points: strong items like Poké Ball and Pitfall cost 3, simple boosts like Maxim Tomato cost 1. Each item can be used once per game.</li>
+      <li><b>Signature items:</b> every fighter has one item made just for them, based on their games. You can bring <b>at most 1</b>, and only for a fighter on your team. It takes the slot of its color and counts toward the item budget. It only works for its own fighter: a battle item needs that fighter in the battle, a launch item goes with that fighter's launch. If that fighter is defeated early, the item is dead in your hand, so choosing whose signature to build around is a big part of team building.</li>
     </ul>
     <p class="muted">Your opponent can't see your loadout. They only see a fighter once it lands, and a stage once it flips in a battle.</p>
   </div>
@@ -136,6 +137,19 @@
     <div class="scroll"><table class="ref" id="stageTable"></table></div>
   </div>
 
+  <div class="panel" id="signatures">
+    <h2>Signature items</h2>
+    <ul>
+      <li><b>Launch items</b> (Flutter Jump, Arwing, Rocketbarrel, Gyromite, Power of Flight) are turned on with the ★ button after you pick that fighter, and play with the launch.</li>
+      <li><b>Before-launch items</b> (Wind Waker, Comet Observatory) need their fighter still in the game. They don't use up your turn.</li>
+      <li><b>Lloid Trap</b> works like Pitfall. <b>Cardboard Box</b> plays itself when Snake is hit by Pitfall or Lloid Trap.</li>
+      <li><b>Choices:</b> Pokémon Trainer's Switch, Shulk's Monado Arts, Pyra/Mythra's Aegis Core and Hero's Command Menu (3 random commands each battle) open a picker.</li>
+      <li><b>Dracula's Castle:</b> items can still be played there. Simon's Vampire Killer wins instead of a double KO, and Sora's Kingdom Key switches the stage text off for a normal battle. Your opponent can stop them with Timer, Luigi's Poltergust, Villager's Pocket or Bayonetta's Witch Time after they're played, or with Jigglypuff's Sing before.</li>
+      <li><b>Power-lowering items</b> (Lightning, Phazon, Sing, Zapper and others) are turned back by Fox's Reflector or Hero's Bounce, and blocked by Dr. Mario's Megavitamins or King K. Rool's Belly Armor.</li>
+    </ul>
+    <div class="scroll"><table class="ref" id="sigTable"></table></div>
+  </div>
+
   <div class="panel" id="items">
     <h2>Item list</h2>
     <p class="muted">Red items depend on your fighter's class, blue items add Power, and green items are special tricks.</p>
@@ -158,9 +172,12 @@
     document.getElementById('stageTable').innerHTML = `<tr><th>Stage</th><th>Frame</th>${classes.map(c => `<th>${c}</th>`).join('')}<th>Rule</th></tr>` +
       ['Silver', 'Bronze', 'Gold'].flatMap(fr => D.stages.filter(s => s.frame === fr)).map(s =>
         `<tr><td><b>${esc(s.name)}</b></td><td>${s.frame}</td>${classes.map(c => { const v = s.bonus[c]; return `<td class="num ${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</td>`; }).join('')}<td>${esc(s.text || '')}</td></tr>`).join('');
-    const when = { battle: 'During a battle', beforeLaunch: 'Before you launch', afterOpponentLands: 'After your opponent lands on an empty stage' };
+    const when = { battle: 'During a battle', beforeLaunch: 'Before you launch', afterOpponentLands: 'After your opponent lands on an empty stage', launch: 'With the launch', auto: 'Plays itself' };
+    const fname = id => (D.fighters.find(f => f.id === id) || {}).name || id;
+    document.getElementById('sigTable').innerHTML = '<tr><th>Fighter</th><th>Item</th><th>Color</th><th>Cost</th><th>When</th><th>Effect</th></tr>' +
+      D.items.filter(i => i.signature).sort((a, b) => fname(a.fighter).localeCompare(fname(b.fighter))).map(i => `<tr><td>${esc(fname(i.fighter))}</td><td><b>${esc(i.name)}</b></td><td>${i.color}</td><td class="num">${i.cost}</td><td>${when[i.timing] || ''}</td><td>${esc(i.text)}</td></tr>`).join('');
     document.getElementById('itemTable').innerHTML = '<tr><th>Item</th><th>Color</th><th>Cost</th><th>When</th><th>Effect</th></tr>' +
-      ['Red', 'Blue', 'Green'].flatMap(c => D.items.filter(i => i.color === c)).map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${i.color}</td><td class="num">${i.cost}</td><td>${when[i.timing] || ''}</td><td>${esc(i.text)}</td></tr>`).join('');
+      ['Red', 'Blue', 'Green'].flatMap(c => D.items.filter(i => i.color === c && !i.signature)).map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${i.color}</td><td class="num">${i.cost}</td><td>${when[i.timing] || ''}</td><td>${esc(i.text)}</td></tr>`).join('');
   }).catch(() => {});
 }
 </script>
