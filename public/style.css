@@ -476,3 +476,5 @@ button.big,.btn.big{min-height:50px;font-size:17px;text-align:center;text-decora
 .figure .fig-class .cicon{margin-right:2px;vertical-align:-1px}
 .classpick b .cicon{vertical-align:-3px}
 .fchip .cicon{vertical-align:-2px}
+/* class symbols are black images; show them in white */
+img.cicon{filter:invert(1);object-fit:contain}

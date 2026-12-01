@@ -187,7 +187,7 @@ function wheelSvg() {
     return `<line x1="${p.x + ux * 42}" y1="${p.y + uy * 42}" x2="${q.x - ux * 46}" y2="${q.y - uy * 46}" stroke="#d9b0b6" stroke-width="3" marker-end="url(#wa)"/>`;
   }).join('');
   const nodes = pos.map(p => `<g><circle cx="${p.x}" cy="${p.y}" r="40" fill="var(--${p.cl})"/>
-    <svg x="${p.x - 14}" y="${p.y - 28}" width="28" height="28" viewBox="0 0 24 24" fill="#fff">${CLASS_ICONS[p.cl]}</svg>
+    <image href="${CLASS_ICON_URL(p.cl)}" x="${p.x - 15}" y="${p.y - 30}" width="30" height="30" style="filter:invert(1)"/>
     <text x="${p.x}" y="${p.y + 20}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">${p.cl}</text></g>`).join('');
   return `<svg viewBox="0 0 340 320" width="100%" style="max-width:380px" role="img" aria-label="Class wheel: each class beats the next one clockwise">
     <defs><marker id="wa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9b0b6"/></marker></defs>
