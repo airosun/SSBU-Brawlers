@@ -47,8 +47,8 @@ test('two players can play a full match over sockets', { timeout: 20000 }, async
       return act(g.battle.playable.length ? { type: 'battleItem', itemId: g.battle.playable[0], chosenClass: 'Heavy' } : { type: 'battlePass' });
     }
     if (g.phase === 'turn' && g.current === g.you) {
-      const target = g.field.find(f => !(f.occupant && f.occupant.player === g.you));
       const pool = me.fighters.unused.length ? me.fighters.unused : g.field.filter(f => f.occupant && f.occupant.player === g.you).map(f => f.occupant.fighterId);
+      const target = g.field.find(f => !(f.occupant && f.occupant.player === g.you)) || g.field.find(f => f.occupant.fighterId !== pool[0]);
       return act({ type: 'startLaunch', fighterId: pool[0], uid: target.uid });
     }
   }

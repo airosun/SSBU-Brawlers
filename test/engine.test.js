@@ -78,12 +78,48 @@ test('after 2 misses in a row the next launch lands automatically', () => {
   assert.equal(g.players[0].missStreak, 0);
 });
 
-test('cannot target a stage your own fighter stands on', () => {
+// Double Stand: Player 1 stands on stage 0 and launches a second fighter onto it.
+function doubleStand(setupField) {
   const g = setUp();
-  const p = g.current;
-  launch(g, g.players[p].fighters.unused[0], g.field[0].uid);
-  launch(g, g.players[1 - p].fighters.unused[0], g.field[1].uid);
-  assert.throws(() => g.act(p, { type: 'startLaunch', fighterId: g.players[p].fighters.unused[0], uid: g.field[0].uid, now: 0 }), /already on that stage/);
+  g.field[0].occupant = { player: 0, fighterId: 'mario', order: 1 };
+  g.players[0].fighters.unused = ['luigi', 'kirby'];
+  setupField(g);
+  g.current = 0; g.phase = 'turn';
+  g.act(0, { type: 'startLaunch', fighterId: 'luigi', uid: g.field[0].uid, now: 0 });
+  assert.equal(g.launch.doubleStand, true);
+  assert.ok(Math.abs(g.launch.zoneWidth - 0.12) < 1e-9, 'smaller zone than an occupied stage');
+  const L = g.launch; let ms = 0;
+  for (let t = 0; t < 4000; t++) if (Math.abs(Game.markerAt(L, t / 1000) - L.zoneCenter) <= L.perfectWidth / 2) { ms = t; break; }
+  g.act(0, { type: 'stopLaunch', elapsedMs: ms, now: ms });
+  return g;
+}
+
+test('Double Stand onto an empty stage: the new fighter moves there', () => {
+  const g = doubleStand(() => {}); // stage 1 is empty
+  assert.equal(g.field[0].occupant.fighterId, 'mario');
+  assert.equal(g.field[1].occupant.fighterId, 'luigi');
+});
+
+test("Double Stand with an opponent elsewhere: the new fighter jumps there and battles", () => {
+  const g = doubleStand(g2 => { g2.field[1].occupant = { player: 1, fighterId: 'link', order: 2 }; g2.players[1].fighters.unused = ['zelda', 'pit']; });
+  assert.equal(g.phase, 'battle');
+  assert.equal(g.battle.uid, g.field[1].uid);
+  assert.equal(g.battle.fighters[0], 'luigi');
+});
+
+test('Double Stand with nowhere to move: you win the stage and both fighters return', () => {
+  const g = doubleStand(g2 => { g2.field[1].occupant = { player: 0, fighterId: 'kirby', order: 2 }; g2.players[0].fighters.unused = ['luigi']; });
+  assert.deepEqual(g.players[0].stages.won, ['battlefield']);
+  assert.ok(g.players[0].fighters.unused.includes('mario') && g.players[0].fighters.unused.includes('luigi'));
+  assert.equal(g.field.some(f => f.stageId === 'battlefield'), false);
+});
+
+test("a fighter can't be launched onto the stage it's already standing on", () => {
+  const g = setUp();
+  g.players[0].fighters.unused = [];
+  g.field[0].occupant = { player: 0, fighterId: 'mario', order: 1 };
+  g.current = 0; g.phase = 'turn';
+  assert.throws(() => g.act(0, { type: 'startLaunch', fighterId: 'mario', uid: g.field[0].uid, now: 0 }), /already standing on that stage/);
 });
 
 test('a full battle: items, class advantage, capture, defeat and refill', () => {
@@ -171,9 +207,9 @@ test('random full games always finish', () => {
       } else if (g.phase === 'launch') {
         g.act(p, { type: 'stopLaunch', elapsedMs: Math.floor(rnd() * 3000), now: 99999 });
       } else {
-        const targets = g.legalTargets(p);
         const pool = g.launchable(p);
         const f = pool[Math.floor(rnd() * pool.length)];
+        const targets = g.legalTargets(p).filter(t => !(t.occupant && t.occupant.fighterId === f && t.occupant.player === p));
         g.act(p, { type: 'startLaunch', fighterId: f, uid: targets[Math.floor(rnd() * targets.length)].uid, now: 0 });
       }
     }

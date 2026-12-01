@@ -76,7 +76,8 @@ class Game {
     return hand.length ? hand : this.onField(p).map(f => f.occupant.fighterId);
   }
   recalling(p) { return this.players[p].fighters.unused.length === 0; }
-  legalTargets(p) { return this.field.filter(f => !(f.occupant && f.occupant.player === p)); }
+  // Any stage can be targeted: an empty one, an opponent's, or your own (a Double Stand).
+  legalTargets(p) { return this.field; }
 
   fstat(p, fighterId) {
     const f = this.players[p].stats.fighters;
@@ -267,7 +268,7 @@ class Game {
     this.requireTurn(p);
     if (!this.launchable(p).includes(fighterId)) fail("That fighter can't be launched.");
     const slot = this.slot(uid);
-    if (slot.occupant && slot.occupant.player === p) fail('Your own fighter is already on that stage.');
+    if (slot.occupant && slot.occupant.player === p && slot.occupant.fighterId === fighterId) fail("That fighter is already standing on that stage.");
     // recall rule: with an empty hand, pick up one of your standing fighters and launch it
     let recalledFrom = null;
     if (this.recalling(p)) {
@@ -278,20 +279,21 @@ class Game {
     }
     const L = this.s.launch;
     const occupied = !!slot.occupant;
+    const doubleStand = !!(slot.occupant && slot.occupant.player === p); // landing on your own fighter
     this.players[p].stats.launches++;
     this.fstat(p, fighterId).launches++;
     this.passStreak = 0;
-    this.launch = { player: p, fighterId, uid, occupied, recalledFrom };
-    this.say(`${this.name(p)} launches ${F[fighterId].name} at ${occupied ? `${F[slot.occupant.fighterId].name}'s stage` : 'an empty stage'}.`);
+    this.launch = { player: p, fighterId, uid, occupied, doubleStand, recalledFrom };
+    this.say(`${this.name(p)} launches ${F[fighterId].name} at ${doubleStand ? `their own ${F[slot.occupant.fighterId].name}'s stage (Double Stand)` : occupied ? `${F[slot.occupant.fighterId].name}'s stage` : 'an empty stage'}.`);
     // miss limit: after too many misses in a row, this launch lands automatically
     if (this.players[p].missStreak >= this.s.maxMissStreak) {
       return this.resolveLanding(true, false, null, `Guaranteed landing after ${this.s.maxMissStreak} misses in a row.`);
     }
     if (this.luckMode) {
-      const hit = this.rng() < (occupied ? L.luckOccupied : L.luckEmpty);
+      const hit = this.rng() < (doubleStand ? L.luckDoubleStand : occupied ? L.luckOccupied : L.luckEmpty);
       return this.resolveLanding(hit, false);
     }
-    const w = occupied ? L.occupiedZone : L.emptyZone;
+    const w = doubleStand ? L.doubleStandZone : occupied ? L.occupiedZone : L.emptyZone;
     Object.assign(this.launch, {
       zoneWidth: w,
       zoneCenter: w / 2 + this.rng() * (1 - w),
@@ -308,8 +310,8 @@ class Game {
 
   publicLaunch() {
     if (!this.launch) return null;
-    const { player, fighterId, uid, occupied, zoneWidth, zoneCenter, perfectWidth, start, dir, sweepSeconds, timeLimitSeconds, startedAt } = this.launch;
-    return { player, fighterId, uid, occupied, zoneWidth, zoneCenter, perfectWidth, start, dir, sweepSeconds, timeLimitSeconds, startedAt };
+    const { player, fighterId, uid, occupied, doubleStand, zoneWidth, zoneCenter, perfectWidth, start, dir, sweepSeconds, timeLimitSeconds, startedAt } = this.launch;
+    return { player, fighterId, uid, occupied, doubleStand, zoneWidth, zoneCenter, perfectWidth, start, dir, sweepSeconds, timeLimitSeconds, startedAt };
   }
 
   static markerAt(launch, seconds) {
@@ -365,6 +367,7 @@ class Game {
     pl0.missStreak = 0;
     const pl = this.players[p];
     pl.fighters.unused = pl.fighters.unused.filter(id => id !== fighterId);
+    if (slot.occupant && slot.occupant.player === p) return this.resolveDoubleStand(p, fighterId, slot, perfect, !!guaranteed);
     if (!slot.occupant) {
       slot.occupant = { player: p, fighterId, order: ++this.order };
       this.say(`${perfect ? 'Perfect launch! ' : ''}${F[fighterId].name} lands on an empty stage.`);
@@ -380,6 +383,47 @@ class Game {
     }
     this.say(`${perfect ? 'Perfect launch! ' : ''}${F[fighterId].name} lands on ${F[slot.occupant.fighterId].name}'s stage. Battle!`);
     this.startBattle(p, fighterId, slot, perfect, !!guaranteed);
+  }
+
+  // Double Stand (from Bakugan): you landed on your own fighter, so one of them has to move.
+  // The newly landed fighter moves to an empty stage if there is one; otherwise onto an
+  // opponent's fighter, which starts a battle there. With nowhere to go, you win the stage
+  // and both fighters go back to your hand.
+  resolveDoubleStand(p, fighterId, slot, perfect, guaranteed) {
+    const others = this.field.filter(f => f.uid !== slot.uid);
+    const empty = others.find(f => !f.occupant);
+    const enemy = others.find(f => f.occupant && f.occupant.player !== p);
+    const stayer = slot.occupant.fighterId;
+    if (empty) {
+      empty.occupant = { player: p, fighterId, order: ++this.order };
+      this.say(`Double Stand! ${F[fighterId].name} lands next to ${F[stayer].name} and moves to the empty stage.`);
+      this.events.push({ type: 'doubleStand', player: p, fighterId, outcome: 'moved', uid: empty.uid });
+      return this.endTurn();
+    }
+    if (enemy) {
+      this.say(`Double Stand! ${F[fighterId].name} lands next to ${F[stayer].name} and jumps onto ${F[enemy.occupant.fighterId].name}'s stage. Battle!`);
+      this.events.push({ type: 'doubleStand', player: p, fighterId, outcome: 'battle', uid: enemy.uid });
+      return this.startBattle(p, fighterId, enemy, perfect, guaranteed);
+    }
+    // nowhere to move: take the stage, and both fighters return to your hand
+    const pl = this.players[p];
+    pl.stages.won.push(slot.stageId);
+    pl.fighters.unused.push(stayer, fighterId);
+    this.field = this.field.filter(f => f.uid !== slot.uid);
+    for (const x of this.players) delete x.peeks[slot.uid];
+    this.say(`Double Stand! With nowhere to move, ${this.name(p)} takes ${ST[slot.stageId].name}, and ${F[stayer].name} and ${F[fighterId].name} go back to their hand.`);
+    this.events.push({ type: 'doubleStand', player: p, fighterId, outcome: 'captured', stageId: slot.stageId });
+    if (this.checkWin()) return;
+    if (this.field.length < 2) {
+      const by = [this.other(p), p].find(x => this.players[x].stages.unused.length > 0);
+      if (by !== undefined) {
+        this.phase = 'refill';
+        this.refillBy = by;
+        this.say(`${this.name(by)} places a new stage.`);
+        return;
+      }
+    }
+    this.endTurn();
   }
 
   usePitfall(p, { itemId }) {

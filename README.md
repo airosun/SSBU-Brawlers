@@ -27,11 +27,13 @@ Open two browser tabs, create a room in one and join with the code in the other.
 ## Rules in short
 
 - Loadout: 3 different fighters with 1500 Power or less in total (Power reflects how strong each fighter is in their own series, from 360 to 580), 1 gold, 1 silver and 1 bronze stage, 1 red, 1 blue and 1 green item costing 6 item points or less (items cost 1-3 points).
-- The Launch: stop the marker inside the zone (30% of the bar for an empty stage, 20% for an occupied one). The center 6% is a Perfect launch, worth +30 in the battle it starts. A lobby option replaces the meter with a roll.
+- The Launch: stop the marker inside the zone (30% of the bar for an empty stage, 20% for an occupied one, 12% for a Double Stand). The center 6% is a Perfect launch, worth +30 in the battle it starts. A lobby option replaces the meter with a roll.
 - Battle total: printed Power + class advantage (+100) + Perfect launch + stage bonus + items. Higher total wins; ties go to the fighter that was there first.
 - Class wheel: Zoner > Heavy > Brawler > Grappler > Rushdown > Swordie > Zoner.
 - Missed fighters rest until your hand is empty. After 2 misses in a row, your next launch lands automatically, at −30 in the battle it starts.
 - Recall rule: with an empty hand, you launch one of your standing fighters instead of passing.
+- Double Stand: launch onto a stage your own fighter already holds (12% zone, 40% in roll mode). On a landing the new fighter moves to an empty stage, else attacks an opponent's stage, else you win that stage and both fighters return to your hand.
+- End of game: a winner pop-up with their MVP fighter, and a stats window that opens over the board and can be closed and reopened.
 - First to 3 stages wins.
 
 Full rules: Smash Brawlers Core Ruleset (v0.1).

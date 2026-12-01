@@ -55,7 +55,7 @@
     <h2>3. Your turn</h2>
     <ol class="steps">
       <li><b>Pick a fighter</b> from your hand. Fighters already standing on the field can't be launched.</li>
-      <li><b>Pick a stage.</b> You can't pick a stage where your own fighter is already standing.</li>
+      <li><b>Pick a stage.</b> Any stage works, even one where your own fighter already stands (that's a <b>Double Stand</b>, below). A fighter just can't be launched onto the stage it's already standing on.</li>
       <li><b>Launch</b> with the timing meter (below).</li>
       <li><b>What happens next:</b> a miss sends the fighter to <b>rest</b>: it can't be launched again until your hand is empty, then all your resting fighters come back. Landing on an empty stage claims it: your fighter stands there. Landing on your opponent's fighter starts a battle.</li>
     </ol>
@@ -67,7 +67,7 @@
     <p>A marker slides back and forth across a bar. <b>Stop it inside the yellow zone</b> to land. The thin white band in the middle is a <b>Perfect launch</b>.</p>
     <div class="demo" aria-hidden="true"><div class="zone"></div><div class="perf"></div><div class="marker"></div></div>
     <ul>
-      <li>The zone is <b>30%</b> of the bar for an empty stage and <b>20%</b> for a stage with an opponent on it, so starting a battle is harder than claiming a stage.</li>
+      <li>The zone is <b>30%</b> of the bar for an empty stage, <b>20%</b> for a stage with an opponent on it, and only <b>12%</b> for a Double Stand, so starting a battle is harder than claiming a stage, and a Double Stand is hardest of all.</li>
       <li>A Perfect launch that starts a battle gives your fighter <b>+30</b> in that battle.</li>
       <li>The zone moves every launch, and you have 5 seconds before it counts as a miss.</li>
       <li><b>Miss limit:</b> after 2 misses in a row, your next launch lands automatically. If it starts a battle, your fighter gets <b>−30</b> in that battle (the opposite of a Perfect launch). Missing on purpose to dodge a bad stage only works for so long.</li>
@@ -105,7 +105,8 @@
       <li>The first player to win <b>3 stages</b> wins the game.</li>
       <li>If you have no fighters left in your hand or on the field at the start of your turn, you lose.</li>
       <li><b>Recall rule:</b> if your hand is empty but you have fighters standing on the field, you pick one of them up and launch it. This stops games from stalling when both players' fighters are all standing on separate stages.</li>
-      <li>If you still can't launch (every stage has your own fighter on it), you pass. If both players pass in a row, whoever has won more stages wins; if that's tied too, it's a draw.</li>
+      <li><b>Double Stand:</b> launch a fighter onto a stage where your own fighter already stands. It's the hardest launch (12% zone; 40% in roll mode). If it lands, the new fighter moves on: to an empty stage if there is one, otherwise onto an opponent's stage to start a battle. If every other stage is yours too, you win the stage you landed on and both fighters go back to your hand. A miss works like any other miss.</li>
+      <li>If you still can't launch, you pass. If both players pass in a row, whoever has won more stages wins; if that's tied too, it's a draw.</li>
     </ul>
   </div>
 
@@ -118,7 +119,7 @@
       <li>The dots next to each name are fighters: they start filled and empty as fighters are knocked out.</li>
       <li>When anyone launches, both players see which stage it's aimed at.</li>
       <li>In the log, hover over (or tap) an item or stage name to see its effect.</li>
-      <li>When the game ends, a stats screen shows each side's launches, landings, battles, knockouts, items and MVP fighter.</li>
+      <li>When the game ends, a pop-up shows the winner and their MVP fighter. <b>View stats</b> opens a stats window over the board with each side's launches, landings, battles, knockouts, items and MVPs. You can close it and reopen it any time from the board.</li>
       <li>Animations show each launch result, stage flip, item and knockout.</li>
       <li>During a battle, each side's bonuses appear as they're added, and the side that's currently winning is highlighted.</li>
       <li>Press <b>Class wheel</b> (top bar, loadout screen or battle panel) to see which class beats which.</li>

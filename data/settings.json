@@ -19,7 +19,9 @@
     "sweepSeconds": 1.2,
     "timeLimitSeconds": 5,
     "luckEmpty": 0.75,
-    "luckOccupied": 0.6
+    "luckOccupied": 0.6,
+    "doubleStandZone": 0.12,
+    "luckDoubleStand": 0.4
   },
   "disconnectForfeitSeconds": 60,
   "maxMissStreak": 2,

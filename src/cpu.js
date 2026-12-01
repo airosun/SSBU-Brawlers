@@ -146,7 +146,9 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
   if (v.phase === 'turn') {
     // recall rule: with an empty hand, launch one of the fighters standing on the field
     const fighters = me.fighters.unused.length ? me.fighters.unused : v.field.filter(f => f.occupant && f.occupant.player === seat).map(f => f.occupant.fighterId);
-    const targets = v.field.filter(f => !(f.occupant && f.occupant.player === seat));
+    // stages you can aim at without a Double Stand; if there are none, a Double Stand is the only move
+    let targets = v.field.filter(f => !(f.occupant && f.occupant.player === seat));
+    const ownStages = v.field.filter(f => f.occupant && f.occupant.player === seat);
     // best attack on an opponent's stage, if it looks winnable
     let best = null;
     for (const t of targets.filter(t => t.occupant)) {
@@ -157,6 +159,13 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
     }
     const empties = targets.filter(t => !t.occupant);
     let choice;
+    if (!targets.length) {
+      // every stage holds one of my fighters: Double Stand on one (but not with the fighter already on it)
+      const t = pick(ownStages, rng);
+      const f = fighters.find(id => id !== t.occupant.fighterId) || fighters[0];
+      const alt = ownStages.find(x => x.occupant.fighterId !== f) || t;
+      return { action: { type: 'startLaunch', fighterId: f, uid: alt.uid }, delayMs: think };
+    }
     if (best && (best.e > -40 || empties.length === 0)) choice = { fighterId: best.f, uid: best.uid };
     else {
       // claim an empty stage with a fighter that's hard to beat
@@ -169,7 +178,7 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
   if (v.phase === 'launch') {
     const L = v.launch;
     const r = rng();
-    const hitChance = L.occupied ? D.occupied : D.empty;
+    const hitChance = L.doubleStand ? D.occupied * 0.7 : L.occupied ? D.occupied : D.empty;
     const outcome = r < D.perfect ? 'perfect' : r < hitChance ? 'hit' : 'miss';
     const ms = stopTime(L, outcome, rng);
     return { action: { type: 'stopLaunch', elapsedMs: ms }, delayMs: ms };

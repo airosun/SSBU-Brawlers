@@ -499,3 +499,26 @@ img.cicon{filter:invert(1);object-fit:contain}
 .standing:not(.duo){top:7%}
 .standing:not(.duo) .figure .fig-img{height:calc(var(--w)*.5)}
 .standing:not(.duo) .figure .base{height:calc(var(--w)*.17)}
+
+/* stats window and winner pop-up */
+.over-bar{display:grid;gap:10px;justify-items:center}
+.modal{overflow:auto}
+.stats-card{max-width:760px;text-align:left;max-height:calc(100vh - 32px);overflow:auto}
+.mvp{align-items:center}
+.mvp-pic{flex:none;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a2a2c,#1b0b0c 70%);box-shadow:0 0 0 4px var(--c);overflow:hidden;display:grid;place-items:end center}
+.mvp-img{width:100%;height:100%;object-fit:contain;object-position:50% 100%}
+.mvp-text{min-width:0;display:grid;gap:2px}
+.mvp-name{font-size:18px;line-height:1.15;overflow-wrap:anywhere}
+.winner-card{max-width:460px;text-align:center}
+.winner-card.win{box-shadow:0 0 0 3px var(--ok),0 0 40px rgba(94,224,138,.35)}
+.winner-card.lose{box-shadow:0 0 0 3px var(--bad),0 0 40px rgba(255,107,107,.3)}
+.winner-mvp{display:grid;justify-items:center;gap:4px;margin-top:12px}
+.mvp-label{font-weight:900;letter-spacing:.1em;color:var(--accent);font-size:14px}
+.winner-fig{width:200px!important;animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.winner-fig .fig-img{height:200px!important}
+.winner-fig .base{height:52px!important}
+@media (max-width:520px){
+  .stats-card{padding:12px}
+  .stats-card .stats-table{font-size:12.5px}
+  .stats-card .stats-table th,.stats-card .stats-table td{padding:6px 4px;white-space:normal}
+}
