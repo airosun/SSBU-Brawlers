@@ -5,8 +5,10 @@ const { Game, RuleError, ITEMS } = require('../src/engine');
 const LOAD_A = { fighters: ['mario', 'luigi', 'kirby'], stages: ['battlefield', 'mute-city-snes', 'temple'], items: ['beam-sword', 'maxim-tomato', 'smash-ball'] };
 const LOAD_B = { fighters: ['link', 'zelda', 'pit'], stages: ['final-destination', 'wily-castle', 'dream-land'], items: ['hammer', 'super-mushroom', 'timer'] };
 
+// these fixed test teams go over 1500 with canon Power, so the engine tests use a bigger budget
+const BIG = { powerBudget: 2000 };
 function setUp(opts = {}) {
-  const g = new Game({ seed: 7, ...opts });
+  const g = new Game({ seed: 7, settings: BIG, ...opts });
   g.act(0, { type: 'loadout', ...LOAD_A });
   g.act(1, { type: 'loadout', ...LOAD_B });
   g.act(0, { type: 'placeStage', stageId: 'battlefield' });
@@ -31,11 +33,11 @@ function launch(g, fighterId, uid, where = 'perfect') {
 
 test('rejects a loadout over the Power budget', () => {
   const g = new Game();
-  assert.throws(() => g.act(0, { type: 'loadout', fighters: ['steve', 'sonic', 'joker'], stages: LOAD_A.stages, items: LOAD_A.items }), RuleError);
+  assert.throws(() => g.act(0, { type: 'loadout', fighters: ['sora', 'kirby', 'mewtwo'], stages: LOAD_A.stages, items: LOAD_A.items }), RuleError);
 });
 
 test('rejects two stages of the same frame and two items of the same color', () => {
-  const g = new Game();
+  const g = new Game({ settings: BIG });
   assert.throws(() => g.act(0, { type: 'loadout', ...LOAD_A, stages: ['battlefield', 'smashville', 'temple'] }), /gold, 1 silver/);
   assert.throws(() => g.act(0, { type: 'loadout', ...LOAD_A, items: ['beam-sword', 'hammer', 'timer'] }), /red, 1 blue/);
 });
@@ -99,10 +101,10 @@ test('a full battle: items, class advantage, capture, defeat and refill', () => 
   if (g.phase === 'battle') g.act(g.battle.toAct, { type: 'battlePass' });
   assert.notEqual(g.phase, 'battle');
   const lb = g.lastBattle;
-  // Kirby 360 + Perfect 30 + Battlefield Grappler 50 (Smash Ball cancelled) = 440
-  assert.equal(lb.score[0].total, 440);
-  // Link 480 + Battlefield Heavy -100 = 380
-  assert.equal(lb.score[1].total, 380);
+  // Kirby 580 + Perfect 30 + Battlefield Grappler 50 (Smash Ball cancelled) = 660
+  assert.equal(lb.score[0].total, 660);
+  // Link 520 + Battlefield Heavy -100 = 420
+  assert.equal(lb.score[1].total, 420);
   assert.equal(lb.winner, 0);
   assert.deepEqual(g.players[1].fighters.defeated, ['link']);
   assert.deepEqual(g.players[0].stages.won, ['battlefield']);
@@ -150,7 +152,7 @@ test('views hide the opponent hand and face-down stages', () => {
 
 test('random full games always finish', () => {
   for (let seed = 1; seed <= 200; seed++) {
-    const g = new Game({ seed, luckMode: seed % 2 === 0 });
+    const g = new Game({ seed, luckMode: seed % 2 === 0, settings: BIG });
     const rnd = (() => { let a = seed * 9301; return () => ((a = (a * 9301 + 49297) % 233280) / 233280); })();
     g.act(0, { type: 'loadout', ...LOAD_A });
     g.act(1, { type: 'loadout', ...LOAD_B });

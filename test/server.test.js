@@ -4,8 +4,8 @@ const { io: connect } = require('socket.io-client');
 const { server } = require('../server');
 
 const LOADS = [
-  { fighters: ['mario', 'luigi', 'kirby'], stages: ['battlefield', 'mute-city-snes', 'temple'], items: ['beam-sword', 'maxim-tomato', 'pitfall'] },
-  { fighters: ['link', 'zelda', 'pit'], stages: ['final-destination', 'wily-castle', 'dream-land'], items: ['hammer', 'super-mushroom', 'timer'] },
+  { fighters: ['mario', 'luigi', 'pichu'], stages: ['battlefield', 'mute-city-snes', 'temple'], items: ['beam-sword', 'maxim-tomato', 'pitfall'] },
+  { fighters: ['link', 'villager', 'pit'], stages: ['final-destination', 'wily-castle', 'dream-land'], items: ['hammer', 'super-mushroom', 'timer'] },
 ];
 
 test('two players can play a full match over sockets', { timeout: 20000 }, async () => {

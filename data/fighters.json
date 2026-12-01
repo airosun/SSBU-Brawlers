@@ -3,7 +3,7 @@
     "id": "steve",
     "name": "Steve",
     "class": "Grappler",
-    "power": 580,
+    "power": 440,
     "series": "Minecraft",
     "num": "77"
   },
@@ -19,7 +19,7 @@
     "id": "sonic",
     "name": "Sonic",
     "class": "Rushdown",
-    "power": 580,
+    "power": 550,
     "series": "Sonic",
     "num": "38"
   },
@@ -27,7 +27,7 @@
     "id": "joker",
     "name": "Joker",
     "class": "Rushdown",
-    "power": 580,
+    "power": 550,
     "series": "Persona",
     "num": "71"
   },
@@ -35,7 +35,7 @@
     "id": "r-o-b",
     "name": "R.O.B.",
     "class": "Zoner",
-    "power": 580,
+    "power": 440,
     "series": "R.O.B.",
     "num": "42"
   },
@@ -43,7 +43,7 @@
     "id": "peach",
     "name": "Peach",
     "class": "Brawler",
-    "power": 580,
+    "power": 480,
     "series": "Super Mario",
     "num": "13"
   },
@@ -51,7 +51,7 @@
     "id": "daisy",
     "name": "Daisy",
     "class": "Brawler",
-    "power": 580,
+    "power": 480,
     "series": "Super Mario",
     "notes": "Echo of Peach",
     "num": "13ε"
@@ -60,7 +60,7 @@
     "id": "wario",
     "name": "Wario",
     "class": "Heavy",
-    "power": 580,
+    "power": 440,
     "series": "Wario",
     "num": "30"
   },
@@ -68,7 +68,7 @@
     "id": "snake",
     "name": "Snake",
     "class": "Zoner",
-    "power": 580,
+    "power": 440,
     "series": "Metal Gear",
     "num": "31"
   },
@@ -76,7 +76,7 @@
     "id": "fox",
     "name": "Fox",
     "class": "Rushdown",
-    "power": 550,
+    "power": 480,
     "series": "Star Fox",
     "num": "7"
   },
@@ -84,7 +84,7 @@
     "id": "pikachu",
     "name": "Pikachu",
     "class": "Rushdown",
-    "power": 550,
+    "power": 440,
     "series": "Pokémon",
     "num": "8"
   },
@@ -92,7 +92,7 @@
     "id": "mr-game-and-watch",
     "name": "Mr. Game & Watch",
     "class": "Brawler",
-    "power": 550,
+    "power": 480,
     "series": "Game & Watch",
     "num": "26"
   },
@@ -100,7 +100,7 @@
     "id": "palutena",
     "name": "Palutena",
     "class": "Brawler",
-    "power": 550,
+    "power": 580,
     "series": "Kid Icarus",
     "num": "54"
   },
@@ -108,7 +108,7 @@
     "id": "olimar",
     "name": "Olimar",
     "class": "Zoner",
-    "power": 550,
+    "power": 440,
     "series": "Pikmin",
     "num": "40"
   },
@@ -116,7 +116,7 @@
     "id": "kazuya",
     "name": "Kazuya",
     "class": "Grappler",
-    "power": 550,
+    "power": 520,
     "series": "Tekken",
     "num": "81"
   },
@@ -124,7 +124,7 @@
     "id": "diddy-kong",
     "name": "Diddy Kong",
     "class": "Grappler",
-    "power": 550,
+    "power": 440,
     "series": "Donkey Kong",
     "num": "36"
   },
@@ -132,7 +132,7 @@
     "id": "roy",
     "name": "Roy",
     "class": "Swordie",
-    "power": 550,
+    "power": 480,
     "series": "Fire Emblem",
     "num": "25"
   },
@@ -140,7 +140,7 @@
     "id": "chrom",
     "name": "Chrom",
     "class": "Swordie",
-    "power": 550,
+    "power": 480,
     "series": "Fire Emblem",
     "notes": "Echo of Roy",
     "num": "25ε"
@@ -157,7 +157,7 @@
     "id": "marth",
     "name": "Marth",
     "class": "Swordie",
-    "power": 550,
+    "power": 480,
     "series": "Fire Emblem",
     "num": "21"
   },
@@ -165,7 +165,7 @@
     "id": "lucina",
     "name": "Lucina",
     "class": "Swordie",
-    "power": 550,
+    "power": 480,
     "series": "Fire Emblem",
     "notes": "Echo of Marth",
     "num": "21ε"
@@ -190,7 +190,7 @@
     "id": "wolf",
     "name": "Wolf",
     "class": "Rushdown",
-    "power": 520,
+    "power": 480,
     "series": "Star Fox",
     "num": "44"
   },
@@ -206,7 +206,7 @@
     "id": "pac-man",
     "name": "Pac-Man",
     "class": "Zoner",
-    "power": 520,
+    "power": 440,
     "series": "Pac-Man",
     "num": "55"
   },
@@ -214,7 +214,7 @@
     "id": "cloud",
     "name": "Cloud",
     "class": "Swordie",
-    "power": 520,
+    "power": 550,
     "series": "Final Fantasy",
     "num": "61"
   },
@@ -222,7 +222,7 @@
     "id": "min-min",
     "name": "Min Min",
     "class": "Zoner",
-    "power": 520,
+    "power": 440,
     "series": "ARMS",
     "num": "76"
   },
@@ -230,7 +230,7 @@
     "id": "sora",
     "name": "Sora",
     "class": "Swordie",
-    "power": 520,
+    "power": 580,
     "series": "Kingdom Hearts",
     "num": "82"
   },
@@ -238,7 +238,7 @@
     "id": "yoshi",
     "name": "Yoshi",
     "class": "Grappler",
-    "power": 520,
+    "power": 440,
     "series": "Yoshi",
     "num": "5"
   },
@@ -246,7 +246,7 @@
     "id": "samus",
     "name": "Samus",
     "class": "Zoner",
-    "power": 520,
+    "power": 550,
     "series": "Metroid",
     "num": "4"
   },
@@ -254,7 +254,7 @@
     "id": "dark-samus",
     "name": "Dark Samus",
     "class": "Zoner",
-    "power": 520,
+    "power": 550,
     "series": "Metroid",
     "notes": "Echo of Samus",
     "num": "4ε"
@@ -263,7 +263,7 @@
     "id": "zero-suit-samus",
     "name": "Zero Suit Samus",
     "class": "Rushdown",
-    "power": 520,
+    "power": 480,
     "series": "Metroid",
     "num": "29"
   },
@@ -271,7 +271,7 @@
     "id": "greninja",
     "name": "Greninja",
     "class": "Rushdown",
-    "power": 520,
+    "power": 480,
     "series": "Pokémon",
     "num": "50"
   },
@@ -279,7 +279,7 @@
     "id": "bayonetta",
     "name": "Bayonetta",
     "class": "Rushdown",
-    "power": 520,
+    "power": 580,
     "series": "Bayonetta",
     "num": "63"
   },
@@ -287,7 +287,7 @@
     "id": "inkling",
     "name": "Inkling",
     "class": "Rushdown",
-    "power": 520,
+    "power": 440,
     "series": "Splatoon",
     "num": "64"
   },
@@ -303,7 +303,7 @@
     "id": "ike",
     "name": "Ike",
     "class": "Swordie",
-    "power": 480,
+    "power": 520,
     "series": "Fire Emblem",
     "num": "32"
   },
@@ -319,7 +319,7 @@
     "id": "pichu",
     "name": "Pichu",
     "class": "Rushdown",
-    "power": 480,
+    "power": 360,
     "series": "Pokémon",
     "num": "19"
   },
@@ -327,7 +327,7 @@
     "id": "shulk",
     "name": "Shulk",
     "class": "Swordie",
-    "power": 480,
+    "power": 580,
     "series": "Xenoblade",
     "num": "57"
   },
@@ -335,7 +335,7 @@
     "id": "mewtwo",
     "name": "Mewtwo",
     "class": "Grappler",
-    "power": 480,
+    "power": 550,
     "series": "Pokémon",
     "num": "24"
   },
@@ -367,7 +367,7 @@
     "id": "link",
     "name": "Link",
     "class": "Heavy",
-    "power": 480,
+    "power": 520,
     "series": "Zelda",
     "num": "3"
   },
@@ -383,7 +383,7 @@
     "id": "byleth",
     "name": "Byleth",
     "class": "Swordie",
-    "power": 480,
+    "power": 550,
     "series": "Fire Emblem",
     "num": "75"
   },
@@ -391,7 +391,7 @@
     "id": "hero",
     "name": "Hero",
     "class": "Swordie",
-    "power": 480,
+    "power": 580,
     "series": "Dragon Quest",
     "num": "72"
   },
@@ -399,7 +399,7 @@
     "id": "ryu",
     "name": "Ryu",
     "class": "Brawler",
-    "power": 480,
+    "power": 520,
     "series": "Street Fighter",
     "num": "60"
   },
@@ -416,7 +416,7 @@
     "id": "sephiroth",
     "name": "Sephiroth",
     "class": "Swordie",
-    "power": 480,
+    "power": 580,
     "series": "Final Fantasy",
     "num": "78"
   },
@@ -424,7 +424,7 @@
     "id": "corrin",
     "name": "Corrin",
     "class": "Swordie",
-    "power": 480,
+    "power": 520,
     "series": "Fire Emblem",
     "num": "62"
   },
@@ -441,7 +441,7 @@
     "id": "banjo-and-kazooie",
     "name": "Banjo & Kazooie",
     "class": "Heavy",
-    "power": 480,
+    "power": 440,
     "series": "Banjo-Kazooie",
     "num": "73"
   },
@@ -449,7 +449,7 @@
     "id": "villager",
     "name": "Villager",
     "class": "Zoner",
-    "power": 480,
+    "power": 400,
     "series": "Animal Crossing",
     "num": "45"
   },
@@ -465,7 +465,7 @@
     "id": "meta-knight",
     "name": "Meta Knight",
     "class": "Swordie",
-    "power": 480,
+    "power": 550,
     "series": "Kirby",
     "num": "27"
   },
@@ -481,7 +481,7 @@
     "id": "lucas",
     "name": "Lucas",
     "class": "Grappler",
-    "power": 440,
+    "power": 520,
     "series": "EarthBound",
     "num": "37"
   },
@@ -489,7 +489,7 @@
     "id": "bowser",
     "name": "Bowser",
     "class": "Heavy",
-    "power": 440,
+    "power": 550,
     "series": "Super Mario",
     "num": "14"
   },
@@ -497,7 +497,7 @@
     "id": "simon",
     "name": "Simon",
     "class": "Zoner",
-    "power": 440,
+    "power": 520,
     "series": "Castlevania",
     "num": "66"
   },
@@ -505,7 +505,7 @@
     "id": "richter",
     "name": "Richter",
     "class": "Zoner",
-    "power": 440,
+    "power": 520,
     "series": "Castlevania",
     "notes": "Echo of Simon",
     "num": "66ε"
@@ -514,7 +514,7 @@
     "id": "rosalina-and-luma",
     "name": "Rosalina & Luma",
     "class": "Brawler",
-    "power": 440,
+    "power": 580,
     "series": "Super Mario",
     "num": "48"
   },
@@ -522,7 +522,7 @@
     "id": "duck-hunt",
     "name": "Duck Hunt",
     "class": "Zoner",
-    "power": 440,
+    "power": 400,
     "series": "Duck Hunt",
     "num": "59"
   },
@@ -530,7 +530,7 @@
     "id": "wii-fit-trainer",
     "name": "Wii Fit Trainer",
     "class": "Brawler",
-    "power": 440,
+    "power": 400,
     "series": "Wii Fit",
     "num": "47"
   },
@@ -538,7 +538,7 @@
     "id": "robin",
     "name": "Robin",
     "class": "Brawler",
-    "power": 440,
+    "power": 520,
     "series": "Fire Emblem",
     "num": "56"
   },
@@ -546,7 +546,7 @@
     "id": "piranha-plant",
     "name": "Piranha Plant",
     "class": "Heavy",
-    "power": 440,
+    "power": 360,
     "series": "Super Mario",
     "num": "70"
   },
@@ -562,7 +562,7 @@
     "id": "pit",
     "name": "Pit",
     "class": "Brawler",
-    "power": 440,
+    "power": 520,
     "series": "Kid Icarus",
     "num": "28"
   },
@@ -570,7 +570,7 @@
     "id": "dark-pit",
     "name": "Dark Pit",
     "class": "Brawler",
-    "power": 440,
+    "power": 480,
     "series": "Kid Icarus",
     "notes": "Echo of Pit",
     "num": "28ε"
@@ -587,7 +587,7 @@
     "id": "ridley",
     "name": "Ridley",
     "class": "Heavy",
-    "power": 440,
+    "power": 520,
     "series": "Metroid",
     "num": "65"
   },
@@ -619,7 +619,7 @@
     "id": "king-dedede",
     "name": "King Dedede",
     "class": "Heavy",
-    "power": 440,
+    "power": 520,
     "series": "Kirby",
     "num": "39"
   },
@@ -635,7 +635,7 @@
     "id": "zelda",
     "name": "Zelda",
     "class": "Brawler",
-    "power": 400,
+    "power": 550,
     "series": "Zelda",
     "num": "17"
   },
@@ -643,7 +643,7 @@
     "id": "bowser-jr",
     "name": "Bowser Jr.",
     "class": "Heavy",
-    "power": 400,
+    "power": 480,
     "series": "Super Mario",
     "num": "58"
   },
@@ -651,7 +651,7 @@
     "id": "ganondorf",
     "name": "Ganondorf",
     "class": "Heavy",
-    "power": 400,
+    "power": 550,
     "series": "Zelda",
     "num": "23"
   },
@@ -659,7 +659,7 @@
     "id": "kirby",
     "name": "Kirby",
     "class": "Grappler",
-    "power": 360,
+    "power": 580,
     "series": "Kirby",
     "num": "6"
   },
@@ -667,7 +667,7 @@
     "id": "little-mac",
     "name": "Little Mac",
     "class": "Rushdown",
-    "power": 360,
+    "power": 440,
     "series": "Punch-Out!!",
     "num": "49"
   }
