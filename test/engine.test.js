@@ -198,3 +198,15 @@ test('recall rule: with an empty hand you launch a standing fighter instead of p
   assert.equal(g.field[0].occupant, null); // Mario left his stage
   assert.equal(g.phase, 'battle');
 });
+
+test('Town and City uses one of its two images for the whole game', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = new Game({ seed });
+    const pick = g.stageArt['town-and-city'];
+    assert.ok(['town', 'city'].includes(pick));
+    assert.equal(g.viewFor(0).stageArt['town-and-city'], g.viewFor(1).stageArt['town-and-city']);
+    seen.add(pick);
+  }
+  assert.equal(seen.size, 2);
+});

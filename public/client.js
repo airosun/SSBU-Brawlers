@@ -38,10 +38,10 @@ function updateBackground() {
   else if (!fxBusy) bgStage = null; // keep it while the result animation plays
   if (!bgStage) { el.classList.remove('on'); document.body.classList.remove('in-battle'); return; }
   const st = S(bgStage);
-  if (el.dataset.stage !== bgStage) {
-    el.dataset.stage = bgStage;
+  if (el.dataset.stage !== bgStage + stageImg(st)) {
+    el.dataset.stage = bgStage + stageImg(st);
     const art = `url("data:image/svg+xml,${encodeURIComponent(cardArt(st))}")`;
-    el.style.backgroundImage = `url("/images/stages/${st.id}.png"), ${art}`;
+    el.style.backgroundImage = `url("/images/stages/${stageImg(st)}.png"), ${art}`;
   }
   el.classList.add('on');
   document.body.classList.add('in-battle');
@@ -78,12 +78,14 @@ function cardArt(st) {
     <rect width="100" height="100" fill="url(#g${h})"/>${shapes.join('')}<path d="M0 78 Q50 ${64 + (h % 12)} 100 78 L100 100 L0 100Z" fill="rgba(0,0,0,.35)"/></svg>`;
 }
 const CLASS_ORDER = ['Swordie', 'Heavy', 'Zoner', 'Rushdown', 'Grappler', 'Brawler'];
+// Which image file a stage uses: this game's pick for multi-image stages (Town and City), else its id.
+const stageImg = st => (game && game.stageArt && game.stageArt[st.id]) || (st.images && st.images[0]) || st.id;
 // A stage drawn as a trading card. opts: size ('sm'|'lg'|'mini'), down, flip, deal ('top'|'bottom'), tag, sel, target, attrs, standing (html)
 function stageCard(st, opts = {}) {
   const cls = ['scard', opts.size || '', opts.down ? 'down' : '', opts.flip ? 'flip' : '', opts.deal ? `deal-${opts.deal}` : '', opts.sel ? 'sel' : '', opts.target ? 'target' : '', opts.attrs ? 'clickable' : ''].join(' ');
   const front = st ? `<div class="face front ${st.frame}">
       <div class="title"><span class="nm">${esc(st.name)}</span><span class="fr">${st.frame}</span></div>
-      <div class="art">${cardArt(st)}<img src="/images/stages/${st.id}.png" alt="" loading="lazy" onerror="this.remove()"></div>
+      <div class="art">${cardArt(st)}<img src="/images/stages/${stageImg(st)}.png" alt="" loading="lazy" onerror="this.remove()"></div>
       <div class="stats">${CLASS_ORDER.map(c => { const v = st.bonus[c]; return `<span><span><i style="background:var(--${c})"></i>${c}</span><b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`; }).join('')}</div>
       ${st.text ? `<div class="rule">${esc(st.text)}</div>` : ''}
     </div>` : '<div class="face front Silver"></div>';

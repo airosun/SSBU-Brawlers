@@ -87,7 +87,11 @@
       "Swordie": -100
     },
     "effect": null,
-    "text": null
+    "text": null,
+    "images": [
+      "town",
+      "city"
+    ]
   },
   {
     "id": "castle-siege",
@@ -177,7 +181,10 @@
       "Swordie": 50
     },
     "effect": "comebackBonus",
-    "text": "If you've won fewer stages than your opponent, your fighter gets +100."
+    "text": "If you've won fewer stages than your opponent, your fighter gets +100.",
+    "images": [
+      "yoshis-island"
+    ]
   },
   {
     "id": "hollow-bastion",

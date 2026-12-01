@@ -11,13 +11,13 @@ Recommended: about 400 x 300 px, landscape.
 | pokemon-stadium-2.png | Pokémon Stadium 2 |
 | smashville.png | Smashville |
 | kalos-pokemon-league.png | Kalos Pokémon League |
-| town-and-city.png | Town and City |
+| town.png and city.png | Town and City (each game uses one at random) |
 | castle-siege.png | Castle Siege |
 | mute-city-snes.png | Mute City SNES |
 | wily-castle.png | Wily Castle |
 | lylat-cruise.png | Lylat Cruise |
 | pictochat-2.png | Pictochat 2 |
-| yoshi-s-island.png | Yoshi's Island |
+| yoshis-island.png | Yoshi's Island |
 | hollow-bastion.png | Hollow Bastion |
 | temple.png | Temple |
 | great-cave-offensive.png | Great Cave Offensive |

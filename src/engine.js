@@ -58,6 +58,8 @@ class Game {
     this.nextUid = 1;
     this.order = 0;
     this.log = [];
+    // stages with more than one image (Town and City) use one, picked at random, for the whole game
+    this.stageArt = Object.fromEntries(STAGES.filter(st => st.images && st.images.length).map(st => [st.id, st.images[Math.floor(this.rng() * st.images.length)]]));
   }
 
   // ---------- helpers ----------
@@ -588,6 +590,7 @@ class Game {
       current: this.current,
       turn: this.turn,
       luckMode: this.luckMode,
+      stageArt: this.stageArt,
       settings: { powerBudget: this.s.powerBudget, winsNeeded: this.s.winsNeeded, classWheel: this.s.classWheel, maxMissStreak: this.s.maxMissStreak },
       winner: this.winner,
       endReason: this.endReason,
