@@ -38,7 +38,8 @@ class Game {
     this.players = names.map(name => ({
       name,
       loadout: null,
-      fighters: { unused: [], defeated: [] },
+      fighters: { unused: [], resting: [], defeated: [] }, // resting = missed launches, back when the hand is empty
+      missStreak: 0,
       stages: { unused: [], won: [] },
       items: { unused: [], used: [] },
       peeks: {}, // field uid -> stage id this player has looked at
@@ -152,6 +153,12 @@ class Game {
     this.turn++;
     const p = this.current;
     const pl = this.players[p];
+    // rested fighters come back once the hand is empty
+    if (pl.fighters.unused.length === 0 && pl.fighters.resting.length) {
+      pl.fighters.unused = pl.fighters.resting;
+      pl.fighters.resting = [];
+      this.say(`${this.name(p)}'s hand is empty, so their resting fighters come back.`);
+    }
     if (pl.fighters.unused.length === 0 && this.onField(p).length === 0) {
       return this.finish(this.other(p), `${this.name(p)} has no fighters left.`);
     }
@@ -263,6 +270,10 @@ class Game {
     this.passStreak = 0;
     this.launch = { player: p, fighterId, uid, occupied, recalledFrom };
     this.say(`${this.name(p)} launches ${F[fighterId].name} at ${occupied ? `${F[slot.occupant.fighterId].name}'s stage` : 'an empty stage'}.`);
+    // miss limit: after too many misses in a row, this launch lands automatically
+    if (this.players[p].missStreak >= this.s.maxMissStreak) {
+      return this.resolveLanding(true, false, null, `Guaranteed landing after ${this.s.maxMissStreak} misses in a row.`);
+    }
     if (this.luckMode) {
       const hit = this.rng() < (occupied ? L.luckOccupied : L.luckEmpty);
       return this.resolveLanding(hit, false);
@@ -318,18 +329,25 @@ class Game {
     return this.events;
   }
 
-  resolveLanding(hit, perfect, note) {
+  resolveLanding(hit, perfect, note, guaranteed) {
     const { player: p, fighterId, uid } = this.launch;
     const slot = this.slot(uid);
     this.launch = null;
     this.phase = 'turn';
-    this.events.push({ type: 'landing', player: p, fighterId, uid, hit, perfect, note: note || null, battle: hit && !!slot.occupant });
+    const pl0 = this.players[p];
+    this.events.push({ type: 'landing', player: p, fighterId, uid, hit, perfect, note: note || null, guaranteed: guaranteed || null, battle: hit && !!slot.occupant });
+    if (guaranteed) this.say(guaranteed);
     if (!hit) {
-      const pl0 = this.players[p];
-      if (!pl0.fighters.unused.includes(fighterId)) pl0.fighters.unused.push(fighterId); // a recalled fighter returns to hand
-      this.say(`Missed${note ? ` (${note})` : ''}. ${F[fighterId].name} goes back to ${this.name(p)}'s unused pile.`);
+      // a missed fighter rests: out of the hand until the hand is empty
+      pl0.fighters.unused = pl0.fighters.unused.filter(id => id !== fighterId);
+      pl0.fighters.resting.push(fighterId);
+      pl0.missStreak++;
+      const left = this.s.maxMissStreak - pl0.missStreak;
+      this.say(`Missed${note ? ` (${note})` : ''}. ${F[fighterId].name} rests until ${this.name(p)}'s hand is empty.` +
+        (left <= 0 ? ` ${this.name(p)}'s next launch is guaranteed to land.` : ''));
       return this.endTurn();
     }
+    pl0.missStreak = 0;
     const pl = this.players[p];
     pl.fighters.unused = pl.fighters.unused.filter(id => id !== fighterId);
     if (!slot.occupant) {
@@ -570,7 +588,7 @@ class Game {
       current: this.current,
       turn: this.turn,
       luckMode: this.luckMode,
-      settings: { powerBudget: this.s.powerBudget, winsNeeded: this.s.winsNeeded, classWheel: this.s.classWheel },
+      settings: { powerBudget: this.s.powerBudget, winsNeeded: this.s.winsNeeded, classWheel: this.s.classWheel, maxMissStreak: this.s.maxMissStreak },
       winner: this.winner,
       endReason: this.endReason,
       refillBy: this.refillBy,
@@ -588,7 +606,8 @@ class Game {
           name: pl.name,
           lockedIn: !!pl.loadout,
           setupPlaced: pl.setupPlaced,
-          fighters: { unused: mine ? pl.fighters.unused : null, unusedCount: pl.fighters.unused.length, defeated: pl.fighters.defeated },
+          fighters: { unused: mine ? pl.fighters.unused : null, unusedCount: pl.fighters.unused.length, resting: pl.fighters.resting, defeated: pl.fighters.defeated },
+          missStreak: pl.missStreak,
           stages: { unused: mine ? pl.stages.unused : null, unusedCount: pl.stages.unused.length, won: pl.stages.won },
           items: { unused: mine ? pl.items.unused : null, unusedCount: pl.items.unused.length, used: pl.items.used },
         };

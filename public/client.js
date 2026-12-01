@@ -139,8 +139,9 @@ function playEvent(e) {
   if (e.type === 'landing') {
     const f = F(e.fighterId);
     lastLanding = { who: e.player, hit: e.hit, perfect: e.perfect, fighterId: e.fighterId, battle: e.battle };
-    const [word, color] = !e.hit ? ['MISSED', 'var(--bad)'] : e.perfect ? ['PERFECT LAUNCH!', 'var(--accent)'] : ['LANDED!', 'var(--ok)'];
-    const sub = !e.hit ? `${esc(f.name)} goes back to ${isMe(e.player) ? 'your' : 'their'} hand${e.note ? ` (${esc(e.note)})` : ''}.`
+    const [word, color] = !e.hit ? ['MISSED', 'var(--bad)'] : e.guaranteed ? ['AUTO-LANDED', 'var(--ok)'] : e.perfect ? ['PERFECT LAUNCH!', 'var(--accent)'] : ['LANDED!', 'var(--ok)'];
+    const sub = !e.hit ? `${esc(f.name)} rests until ${isMe(e.player) ? 'your' : 'their'} hand is empty${e.note ? ` (${esc(e.note)})` : ''}.`
+      : e.guaranteed ? `${esc(e.guaranteed)} ${esc(f.name)} ${e.battle ? 'lands on an occupied stage. Battle!' : 'claims an empty stage.'}`
       : e.battle ? `${esc(f.name)} lands on an occupied stage. Battle!` : `${esc(f.name)} claims an empty stage.`;
     fx(`<div class="fxcard pop"><div class="small muted">${who(e.player)}</div><div class="fxbig" style="color:${color}">${word}</div><p>${sub}${e.perfect && e.battle ? ' +30 in this battle.' : ''}</p></div>`, 1200);
     render();
@@ -321,7 +322,8 @@ function renderGame() {
     <div class="side-strip them">
       <div class="strip-row"><div class="who"><b style="color:var(--them)">${esc(them.name)}</b> ${pips(them.stages.won.length, 'them')}</div>
         <div class="strip-row">${Array.from({ length: them.fighters.unusedCount }, () => '<div class="token hidden" title="Fighter in hand"></div>').join('')}
-          ${them.fighters.defeated.map(id => token(id, { side: 'them', out: true })).join('')}</div>
+          ${them.fighters.resting.map(id => token(id, { side: 'them', out: true, label: 'RESTING' })).join('')}
+          ${them.fighters.defeated.map(id => token(id, { side: 'them', out: true, label: 'KO' })).join('')}</div>
         <span class="small muted">${them.items.unusedCount} item${them.items.unusedCount === 1 ? '' : 's'} · ${them.stages.unusedCount} stage${them.stages.unusedCount === 1 ? '' : 's'} in hand${them.items.used.length ? ` · used: ${them.items.used.map(id => esc(I(id).name)).join(', ')}` : ''}</span></div>
       ${usedPile(them)}
     </div>
@@ -348,8 +350,11 @@ function renderGame() {
         <div class="hand-row">${me.fighters.unused.map(id => token(id, { side: 'you', sel: ui.pickFighter === id, attrs: g.phase === 'turn' && myTurn ? `data-pick="${id}"` : '' })).join('')
           || (g.recalling && g.phase === 'turn' && myTurn
             ? g.field.filter(f => f.occupant && f.occupant.player === you).map(f => token(f.occupant.fighterId, { side: 'you', sel: ui.pickFighter === f.occupant.fighterId, attrs: `data-pick="${f.occupant.fighterId}"`, label: 'RECALL' })).join('')
-            : '<span class="small muted">No fighters in hand. Yours are on the field or defeated.</span>')}
-          ${me.fighters.defeated.map(id => token(id, { side: 'you', out: true })).join('')}</div>
+            : '<span class="small muted">No fighters in hand right now.</span>')}
+          ${me.fighters.resting.map(id => token(id, { side: 'you', out: true, label: 'RESTING' })).join('')}
+          ${me.fighters.defeated.map(id => token(id, { side: 'you', out: true, label: 'KO' })).join('')}</div>
+        ${me.missStreak >= g.settings.maxMissStreak ? '<p class="small" style="margin:6px 0 0"><span class="res hit">GUARANTEED</span> You missed ' + g.settings.maxMissStreak + ' times in a row, so your next launch lands automatically.</p>'
+          : me.missStreak > 0 ? `<p class="small muted" style="margin:6px 0 0">Misses in a row: ${me.missStreak} of ${g.settings.maxMissStreak}. Resting fighters come back when your hand is empty.</p>` : ''}
         <h3>Items</h3>
         <div class="hand-row">${me.items.unused.map(id => { const it = I(id); return `<div class="icard ${it.color}">${imgTag('items', id, 'iimg')}<b>${esc(it.name)}</b><span>${esc(it.text)}</span></div>`; }).join('') || '<span class="small muted">No items left</span>'}</div>
         ${!placing && me.stages.unused.length ? `<h3>Stages in hand</h3><div class="minis" style="gap:0">${me.stages.unused.map(id => `<span title="${esc(S(id).name)}">${stageCard(S(id), { size: 'mini' })}</span>`).join('')}</div>` : ''}

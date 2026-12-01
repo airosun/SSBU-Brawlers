@@ -47,13 +47,33 @@ test('setup leads into the first turn with 2 face-down stages', () => {
   assert.ok(g.field.every(f => !f.faceUp));
 });
 
-test('a miss sends the fighter back and ends the turn', () => {
+test('a missed fighter rests until the hand is empty, and the turn ends', () => {
   const g = setUp();
   const p = g.current;
   const f = g.players[p].fighters.unused[0];
   launch(g, f, g.field[0].uid, 'miss');
-  assert.ok(g.players[p].fighters.unused.includes(f));
+  assert.ok(!g.players[p].fighters.unused.includes(f));
+  assert.deepEqual(g.players[p].fighters.resting, [f]);
   assert.equal(g.current, 1 - p);
+});
+
+test('resting fighters come back when the hand is empty', () => {
+  const g = setUp();
+  g.players[0].fighters.unused = [];
+  g.players[0].fighters.resting = ['mario', 'luigi'];
+  g.current = 1; g.events = []; g.endTurn();
+  assert.deepEqual(g.players[0].fighters.unused, ['mario', 'luigi']);
+  assert.deepEqual(g.players[0].fighters.resting, []);
+});
+
+test('after 2 misses in a row the next launch lands automatically', () => {
+  const g = setUp();
+  g.players[0].missStreak = 2;
+  g.current = 0; g.phase = 'turn';
+  g.act(0, { type: 'startLaunch', fighterId: 'mario', uid: g.field[0].uid, now: 0 });
+  assert.notEqual(g.phase, 'launch'); // no meter
+  assert.equal(g.field[0].occupant.fighterId, 'mario');
+  assert.equal(g.players[0].missStreak, 0);
 });
 
 test('cannot target a stage your own fighter stands on', () => {
@@ -67,9 +87,6 @@ test('cannot target a stage your own fighter stands on', () => {
 test('a full battle: items, class advantage, capture, defeat and refill', () => {
   const g = setUp();
   g.current = 1; // Player 2 (Link) stands first on Battlefield
-  launch(g, 'link', g.field[0].uid, 'miss');
-  // now Player 1's turn, then force order so Link lands first
-  g.current = 1; g.phase = 'turn';
   launch(g, 'link', g.field[0].uid);
   assert.equal(g.field[0].occupant.fighterId, 'link');
   // Player 1 sends Kirby (Grappler) at Link (Heavy). No class advantage either way.
@@ -97,8 +114,6 @@ test('class advantage adds +100 and ties go to the defender', () => {
   const g = setUp();
   g.field[0].occupant = { player: 1, fighterId: 'pit', order: 1 }; // Brawler 440
   g.players[1].fighters.unused = g.players[1].fighters.unused.filter(f => f !== 'pit');
-  g.current = 0;
-  launch(g, 'luigi', g.field[0].uid, 'miss');
   g.current = 0; g.phase = 'turn';
   // Luigi (Grappler) has no edge on Pit (Brawler); Brawler beats Grappler, so Pit gets +100
   launch(g, 'luigi', g.field[0].uid);

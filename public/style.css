@@ -273,3 +273,15 @@ body.in-battle .mat{background:rgba(20,8,11,.45);backdrop-filter:blur(2px)}
 .standing.duo .arrive{animation:duoland .6s cubic-bezier(.2,1.4,.4,1)}
 .vs-mark{position:relative;z-index:3;align-self:center;margin:0 calc(var(--w)*-.03);font-weight:900;font-size:calc(var(--w)*.08);color:var(--accent);text-shadow:0 2px 0 #000,0 0 10px rgba(0,0,0,.8)}
 @keyframes duoland{0%{transform:translateY(-80px) scale(.7);opacity:0}100%{transform:none;opacity:1}}
+
+/* ===== item images with an aura in the item's color ===== */
+.iimg,.fximg{filter:drop-shadow(0 0 4px var(--aura)) drop-shadow(0 0 10px var(--aura))}
+.icard.Red,.fx .color-Red{--aura:rgba(255,70,80,.95)}
+.icard.Blue,.fx .color-Blue{--aura:rgba(63,167,255,.95)}
+.icard.Green,.fx .color-Green{--aura:rgba(48,220,120,.95)}
+.icard .iimg{width:52px;height:52px;margin:2px 0 6px 8px}
+.fx .fximg{width:120px;height:120px;margin:8px auto}
+.fx .color-Red .fximg,.fx .color-Blue .fximg,.fx .color-Green .fximg{animation:auraPulse 1.2s ease-in-out infinite}
+@keyframes auraPulse{0%,100%{filter:drop-shadow(0 0 4px var(--aura)) drop-shadow(0 0 10px var(--aura))}50%{filter:drop-shadow(0 0 8px var(--aura)) drop-shadow(0 0 22px var(--aura))}}
+.icard{width:190px;padding-right:70px}
+.icard .iimg{position:absolute;top:12px;right:10px;float:none;margin:0}
