@@ -478,3 +478,12 @@ button.big,.btn.big{min-height:50px;font-size:17px;text-align:center;text-decora
 .fchip .cicon{vertical-align:-2px}
 /* class symbols are black images; show them in white */
 img.cicon{filter:invert(1);object-fit:contain}
+
+/* larger class icons */
+.chip .cicon{width:16px;height:16px;vertical-align:-3px}
+.figure .base-icon{width:calc(var(--w)*.17);height:calc(var(--w)*.17)}
+.figure .base-icon .cicon{width:82%;height:82%}
+.standing.duo .figure .base-icon{width:calc(var(--w)*.13);height:calc(var(--w)*.13)}
+.figure .fig-class .cicon{width:calc(var(--w)*.06);height:calc(var(--w)*.06);min-width:12px;min-height:12px;vertical-align:-2px}
+.fchip .cicon{width:18px;height:18px;vertical-align:-4px}
+.classpick b .cicon{width:22px;height:22px;vertical-align:-5px}

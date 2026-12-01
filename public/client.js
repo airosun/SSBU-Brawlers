@@ -179,17 +179,17 @@ function figure(id, side, clsOverride) {
 function wheelSvg() {
   const order = []; let c = Object.keys(D.settings.classWheel)[0];
   for (let i = 0; i < 6; i++) { order.push(c); c = D.settings.classWheel[c]; }
-  const R = 120, cx = 170, cy = 160;
+  const R = 122, cx = 170, cy = 172;
   const pos = order.map((cl, i) => { const a = -Math.PI / 2 + (i * Math.PI * 2) / 6; return { cl, x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }; });
   const arrows = pos.map((p, i) => {
     const q = pos[(i + 1) % 6];
     const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
     return `<line x1="${p.x + ux * 42}" y1="${p.y + uy * 42}" x2="${q.x - ux * 46}" y2="${q.y - uy * 46}" stroke="#d9b0b6" stroke-width="3" marker-end="url(#wa)"/>`;
   }).join('');
-  const nodes = pos.map(p => `<g><circle cx="${p.x}" cy="${p.y}" r="40" fill="var(--${p.cl})"/>
-    <image href="${CLASS_ICON_URL(p.cl)}" x="${p.x - 15}" y="${p.y - 30}" width="30" height="30" style="filter:invert(1)"/>
-    <text x="${p.x}" y="${p.y + 20}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">${p.cl}</text></g>`).join('');
-  return `<svg viewBox="0 0 340 320" width="100%" style="max-width:380px" role="img" aria-label="Class wheel: each class beats the next one clockwise">
+  const nodes = pos.map(p => `<g><circle cx="${p.x}" cy="${p.y}" r="44" fill="var(--${p.cl})"/>
+    <image href="${CLASS_ICON_URL(p.cl)}" x="${p.x - 20}" y="${p.y - 33}" width="40" height="40" style="filter:invert(1)"/>
+    <text x="${p.x}" y="${p.y + 23}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">${p.cl}</text></g>`).join('');
+  return `<svg viewBox="0 0 340 344" width="100%" style="max-width:380px" role="img" aria-label="Class wheel: each class beats the next one clockwise">
     <defs><marker id="wa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9b0b6"/></marker></defs>
     ${arrows}${nodes}<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" fill="#d9b0b6">arrow points to</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="13" fill="#d9b0b6">the class it beats</text></svg>`;
 }
