@@ -25,3 +25,12 @@ Recommended: about 400 x 300 px, landscape.
 | dream-land.png | Dream Land |
 | gaur-plain.png | Gaur Plain |
 | distant-planet.png | Distant Planet |
+| frigate-orpheon.png | Frigate Orpheon |
+| port-town-aero-dive.png | Port Town Aero Dive |
+| kongo-jungle.png | Kongo Jungle |
+| halberd.png | Halberd |
+| midgar.png | Midgar |
+| garreg-mach-monastery.png | Garreg Mach Monastery |
+| draculas-castle.png | Dracula’s Castle |
+
+Use lowercase `.png` file names: the server is case-sensitive, so `Halberd.PNG` won't be found.
