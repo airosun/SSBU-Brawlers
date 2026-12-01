@@ -174,22 +174,31 @@ function figure(id, side, clsOverride) {
   const f = F(id);
   const cls = clsOverride || f.class;
   return `<div class="figure ${side} ${clsOverride && clsOverride !== f.class ? 'changed' : ''}" data-hasimg style="--cls:var(--${cls})" title="${clsOverride && clsOverride !== f.class ? `${esc(f.class)} → ${esc(cls)} for this battle` : ''}">${imgTag('fighters', id, 'fig-img')}<div class="fig-fallback">${esc(f.name)}</div>
-    <div class="base"><span class="base-icon">${classIcon(cls, 24)}</span><span class="plate"><b>${esc(f.name)}</b> ${f.power}</span></div><span class="fig-class">${classIcon(cls, 11)}${cls}</span></div>`;
+    <div class="base"><img class="base-emblem" src="${CLASS_ICON_URL(cls)}" alt="" aria-hidden="true" onerror="this.remove()"></div><span class="fig-class"><b>${esc(f.name)}</b> ${f.power} · ${cls}</span></div>`;
 }
 function wheelSvg() {
   const order = []; let c = Object.keys(D.settings.classWheel)[0];
   for (let i = 0; i < 6; i++) { order.push(c); c = D.settings.classWheel[c]; }
-  const R = 122, cx = 170, cy = 172;
-  const pos = order.map((cl, i) => { const a = -Math.PI / 2 + (i * Math.PI * 2) / 6; return { cl, x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }; });
+  const R = 140, cx = 240, cy = 214, r = 44;
+  // the icons' artwork fills about 86% of the image, so this leaves a small gap inside the circle
+  const img = (2 * r - 7) / 0.86;
+  // each class name sits just outside its circle, pointing away from the middle, so it never crosses an arrow
+  const pos = order.map((cl, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / 6, ca = Math.cos(a), sa = Math.sin(a);
+    const x = cx + R * ca, y = cy + R * sa;
+    const side = Math.abs(ca) < 0.2 ? 'middle' : ca > 0 ? 'start' : 'end';
+    const lx = side === 'middle' ? x : x + ca * (r + 8), ly = side === 'middle' ? y + sa * (r + 14) : y + sa * (r + 6) + (sa > 0 ? 6 : -6);
+    return { cl, x, y, lx, ly, anchor: side };
+  });
   const arrows = pos.map((p, i) => {
     const q = pos[(i + 1) % 6];
     const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
-    return `<line x1="${p.x + ux * 42}" y1="${p.y + uy * 42}" x2="${q.x - ux * 46}" y2="${q.y - uy * 46}" stroke="#d9b0b6" stroke-width="3" marker-end="url(#wa)"/>`;
+    return `<line x1="${p.x + ux * (r + 5)}" y1="${p.y + uy * (r + 5)}" x2="${q.x - ux * (r + 9)}" y2="${q.y - uy * (r + 9)}" stroke="#d9b0b6" stroke-width="3" marker-end="url(#wa)"/>`;
   }).join('');
-  const nodes = pos.map(p => `<g><circle cx="${p.x}" cy="${p.y}" r="44" fill="var(--${p.cl})"/>
-    <image href="${CLASS_ICON_URL(p.cl)}" x="${p.x - 20}" y="${p.y - 33}" width="40" height="40" style="filter:invert(1)"/>
-    <text x="${p.x}" y="${p.y + 23}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">${p.cl}</text></g>`).join('');
-  return `<svg viewBox="0 0 340 344" width="100%" style="max-width:380px" role="img" aria-label="Class wheel: each class beats the next one clockwise">
+  const nodes = pos.map(p => `<g><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="var(--${p.cl})"/>
+    <image href="${CLASS_ICON_URL(p.cl)}" x="${p.x - img / 2}" y="${p.y - img / 2}" width="${img}" height="${img}" style="filter:invert(1)"/>
+    <text x="${p.lx}" y="${p.ly}" text-anchor="${p.anchor}" dominant-baseline="middle" font-size="13" font-weight="800" fill="#fff">${p.cl}</text></g>`).join('');
+  return `<svg viewBox="0 0 480 432" width="100%" style="max-width:460px" role="img" aria-label="Class wheel: each class beats the next one clockwise">
     <defs><marker id="wa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9b0b6"/></marker></defs>
     ${arrows}${nodes}<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" fill="#d9b0b6">arrow points to</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="13" fill="#d9b0b6">the class it beats</text></svg>`;
 }

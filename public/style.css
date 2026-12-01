@@ -241,7 +241,7 @@ button.icard{cursor:pointer;font:inherit}
 /* class wheel modal */
 .modal{position:fixed;inset:0;z-index:40;background:rgba(10,3,5,.7);display:grid;place-items:center;padding:16px}
 .modal[hidden]{display:none}
-.modal-card{background:var(--panel);border-radius:16px;padding:18px;max-width:440px;width:100%;text-align:center}
+.modal-card{background:var(--panel);border-radius:16px;padding:18px;max-width:500px;width:100%;text-align:center}
 
 /* live battle bonuses */
 .fighter.leading{box-shadow:0 0 0 3px var(--accent)}
@@ -487,3 +487,13 @@ img.cicon{filter:invert(1);object-fit:contain}
 .figure .fig-class .cicon{width:calc(var(--w)*.06);height:calc(var(--w)*.06);min-width:12px;min-height:12px;vertical-align:-2px}
 .fchip .cicon{width:18px;height:18px;vertical-align:-4px}
 .classpick b .cicon{width:22px;height:22px;vertical-align:-5px}
+
+/* class emblem painted on the base: the round icon, flattened to the base's oval */
+.figure .base{position:relative;overflow:hidden}
+.figure .base-emblem{position:absolute;left:50%;top:50%;width:88%;height:84%;transform:translate(-50%,-50%);object-fit:fill;filter:invert(1);opacity:.92;pointer-events:none}
+.figure .base-icon,.figure .plate{display:none}
+.figure .fig-class{bottom:calc(var(--w)*-.075);font-size:calc(var(--w)*.045);padding:1px 8px;font-weight:700}
+.figure .fig-class b{font-weight:900}
+.standing.duo .figure .fig-class{font-size:calc(var(--w)*.036);padding:1px 6px}
+/* round emblem centered on the base, as tall as the base (readable, not squashed) */
+.figure .base-emblem{width:auto;height:90%;aspect-ratio:1;object-fit:contain}
