@@ -194,7 +194,7 @@ function playEvent(e) {
     const sub = !e.hit ? `${esc(f.name)} rests until ${isMe(e.player) ? 'your' : 'their'} hand is empty${e.note ? ` (${esc(e.note)})` : ''}.`
       : e.guaranteed ? `${esc(e.guaranteed)} ${esc(f.name)} ${e.battle ? 'lands on an occupied stage. Battle!' : 'claims an empty stage.'}`
       : e.battle ? `${esc(f.name)} lands on an occupied stage. Battle!` : `${esc(f.name)} claims an empty stage.`;
-    fx(`<div class="fxcard pop"><div class="small muted">${who(e.player)}</div><div class="fxbig" style="color:${color}">${word}</div><p>${sub}${e.perfect && e.battle ? ' +30 in this battle.' : ''}</p></div>`, 1200);
+    fx(`<div class="fxcard pop"><div class="small muted">${who(e.player)}</div><div class="fxbig" style="color:${color}">${word}</div><p>${sub}${e.perfect && e.battle ? ' +30 in this battle.' : ''}${e.guaranteed && e.battle ? ' −30 in this battle.' : ''}</p></div>`, 1200);
     render();
   }
   if (e.type === 'battleStarted') {
@@ -459,6 +459,16 @@ function statusText() {
   return '';
 }
 
+// After picking a fighter or playing an item, bring the field back into view.
+function scrollToField() {
+  if (!ui.scrollToField) return;
+  ui.scrollToField = false;
+  const mat = document.querySelector('.mat');
+  if (!mat) return;
+  const top = mat.getBoundingClientRect().top + window.scrollY - 70;
+  if (Math.abs(window.scrollY - top) > 40) window.scrollTo({ top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
 function renderGame() {
   const g = game, you = g.you, opp = 1 - you, me = g.players[you], them = g.players[opp];
   const myTurn = g.current === you;
@@ -518,6 +528,7 @@ function renderGame() {
     <div class="panel"><h2>Log</h2><p class="small muted" style="margin:-6px 0 6px">Hover or tap an item or stage for its effect.</p><div class="logwrap"><div class="log">${[...g.log].reverse().map(l => `<div>${logHtml(l)}</div>`).join('')}</div></div></div>
   </div></div>`;
   bindGame();
+  scrollToField();
 }
 
 function statsHtml() {
@@ -625,7 +636,7 @@ function battleHtml() {
     ${scoreList(b.score[p].lines, b.score[p].total, `${key}:${p}`)}</div>`; };
   const mine = b.toAct === you;
   return `<div style="margin-top:12px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Battle on ${esc(st.name)}</h2><button class="ghost" id="wheelBtn2">Class wheel</button></div>
-    <p class="small muted">${st.text ? `${esc(st.text)} · ` : ''}up to ${b.maxItems} item${b.maxItems === 1 ? '' : 's'} each · ties go to the defender</p>
+    <p class="small muted">${st.text ? `${esc(st.text)} · ` : ''}${b.autoLanded ? 'Auto-landed: −30 for the fighter that launched · ' : ''}up to ${b.maxItems} item${b.maxItems === 1 ? '' : 's'} each · ties go to the defender</p>
     <div class="versus">${side(you)}<div class="vs">VS</div>${side(1 - you)}</div>
     ${mine ? `<h3>Your move</h3><div class="row">${b.playable.map(id => I(id).effect === 'changeClass'
       ? `<select id="pkClass">${Object.keys(game.settings.classWheel).map(c => `<option>${c}</option>`).join('')}</select><button data-item="${id}">Play ${esc(I(id).name)}</button>`
@@ -707,16 +718,21 @@ function bindGame() {
   on('wheelBtn2', showWheel);
   on('pit', () => send({ type: 'pitfall', itemId: game.players[game.you].items.unused.find(id => I(id).effect === 'pitfall') }));
   on('nopit', () => send({ type: 'passReaction' }));
-  on('pass', () => send({ type: 'battlePass' }));
+  on('pass', () => { ui.scrollToField = true; send({ type: 'battlePass' }); });
   on('go', tryLaunch);
   on('peek', () => { ui.mode = ui.mode === 'peek' ? null : 'peek'; ui.warpFrom = null; render(); });
   on('warp', () => { ui.mode = ui.mode === 'warp' ? null : 'warp'; ui.warpFrom = null; render(); });
   $app.querySelectorAll('[data-item]').forEach(b => b.onclick = () => {
+    ui.scrollToField = true; // watch the item land on the battle card
     const sel = document.getElementById('pkClass');
     send({ type: 'battleItem', itemId: b.dataset.item, chosenClass: sel ? sel.value : undefined });
   });
   $app.querySelectorAll('[data-place]').forEach(b => b.onclick = () => send({ type: 'placeStage', stageId: b.dataset.place }));
-  $app.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { ui.pickFighter = ui.pickFighter === b.dataset.pick ? null : b.dataset.pick; render(); });
+  $app.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
+    ui.pickFighter = ui.pickFighter === b.dataset.pick ? null : b.dataset.pick;
+    if (ui.pickFighter) ui.scrollToField = true; // next: pick a stage on the field
+    render();
+  });
   $app.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => {
     const uid = Number(b.dataset.slot);
     const me = game.players[game.you];

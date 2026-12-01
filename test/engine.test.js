@@ -266,3 +266,17 @@ test('stats are tracked and shown when the game ends', () => {
   const v = g.viewFor(0);
   assert.ok(v.stats && v.stats[0].launches === 1 && v.stats[0].stagesWon === 3);
 });
+
+test('an auto-landing that starts a battle costs -30', () => {
+  const g = setUp();
+  g.field[0].occupant = { player: 1, fighterId: 'link', order: 1 };
+  g.players[1].fighters.unused = g.players[1].fighters.unused.filter(f => f !== 'link');
+  g.players[0].missStreak = 2;
+  g.current = 0; g.phase = 'turn';
+  g.act(0, { type: 'startLaunch', fighterId: 'mario', uid: g.field[0].uid, now: 0 });
+  assert.equal(g.phase, 'battle');
+  assert.equal(g.battle.autoLanded, true);
+  while (g.phase === 'battle') g.act(g.battle.toAct, { type: 'battlePass' });
+  assert.ok(g.lastBattle.score[0].lines.some(([l, v]) => l.startsWith('Auto-landed') && v === -30));
+  assert.ok(!g.lastBattle.score[1].lines.some(([l]) => l.startsWith('Auto-landed')));
+});

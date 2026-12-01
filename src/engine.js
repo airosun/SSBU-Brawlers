@@ -377,7 +377,7 @@ class Game {
       return this.endTurn();
     }
     this.say(`${perfect ? 'Perfect launch! ' : ''}${F[fighterId].name} lands on ${F[slot.occupant.fighterId].name}'s stage. Battle!`);
-    this.startBattle(p, fighterId, slot, perfect);
+    this.startBattle(p, fighterId, slot, perfect, !!guaranteed);
   }
 
   usePitfall(p, { itemId }) {
@@ -403,7 +403,7 @@ class Game {
   }
 
   // ---------- battles ----------
-  startBattle(attacker, fighterId, slot, perfect) {
+  startBattle(attacker, fighterId, slot, perfect, autoLanded = false) {
     slot.faceUp = true;
     const stage = ST[slot.stageId];
     const defender = slot.occupant.player;
@@ -415,6 +415,7 @@ class Game {
       fighters: { [attacker]: fighterId, [defender]: slot.occupant.fighterId },
       defenderOrder: slot.occupant.order,
       perfect,
+      autoLanded, // reached the stage through the miss limit: -30, the mirror of a Perfect launch
       played: { 0: [], 1: [] }, // { itemId, cancelled, class }
       toAct: attacker,
       passes: 0,
@@ -518,6 +519,7 @@ class Game {
         else lines.push([stage.effect === 'reverseAdvantage' ? `Reversed class advantage (${myClass} over ${oppClass})` : `Class advantage (${myClass} beats ${oppClass})`, adv]);
       }
       if (p === b.attacker && b.perfect) lines.push(['Perfect launch', this.s.perfectBonus]);
+      if (p === b.attacker && b.autoLanded) lines.push(['Auto-landed after missing', -this.s.autoLandPenalty]);
       // stage bonus
       const bonusClass = stage.effect === 'swapBonus' ? oppClass : myClass;
       let mult = (stage.effect === 'doubleStageBonus' ? 2 : 1) * (this.active(p, 'doubleOwnStageBonus').length ? 2 : 1);
@@ -681,6 +683,7 @@ class Game {
         defender: this.battle.defender,
         fighters: this.battle.fighters,
         perfect: this.battle.perfect,
+        autoLanded: this.battle.autoLanded,
         played: this.battle.played,
         toAct: this.battle.toAct,
         maxItems: this.battle.maxItems,

@@ -30,7 +30,7 @@ Open two browser tabs, create a room in one and join with the code in the other.
 - The Launch: stop the marker inside the zone (30% of the bar for an empty stage, 20% for an occupied one). The center 6% is a Perfect launch, worth +30 in the battle it starts. A lobby option replaces the meter with a roll.
 - Battle total: printed Power + class advantage (+100) + Perfect launch + stage bonus + items. Higher total wins; ties go to the fighter that was there first.
 - Class wheel: Zoner > Heavy > Brawler > Grappler > Rushdown > Swordie > Zoner.
-- Missed fighters rest until your hand is empty. After 2 misses in a row, your next launch lands automatically.
+- Missed fighters rest until your hand is empty. After 2 misses in a row, your next launch lands automatically, at −30 in the battle it starts.
 - Recall rule: with an empty hand, you launch one of your standing fighters instead of passing.
 - First to 3 stages wins.
 
