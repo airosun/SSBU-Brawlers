@@ -120,6 +120,8 @@ class Game {
     if (items.length !== 3) fail('Pick 3 items.');
     items.forEach(id => IT[id] || fail(`Unknown item: ${id}`));
     if (new Set(items.map(id => IT[id].color)).size !== 3) fail('Pick 1 red, 1 blue and 1 green item.');
+    const itemCost = items.reduce((sum, id) => sum + IT[id].cost, 0);
+    if (itemCost > this.s.itemBudget) fail(`Your items cost ${itemCost} points, over the ${this.s.itemBudget}-point item budget.`);
     pl.loadout = { fighters, stages, items };
     pl.fighters.unused = [...fighters];
     pl.stages.unused = [...stages];
@@ -497,57 +499,81 @@ class Game {
   }
 
   // Works out each side's total with a line-by-line breakdown.
+  // How much class advantage side p gets in this battle (0 if none, or if cancelled).
+  advantageOf(p) {
+    const b = this.battle;
+    const stage = ST[b.stageId];
+    const q = this.other(p);
+    const myClass = this.classOf(p), oppClass = this.classOf(q);
+    const adv = stage.effect === 'noClassAdvantage' ? 0 : stage.effect === 'doubleClassAdvantage' ? 2 * this.s.classAdvantage : this.s.classAdvantage;
+    const beats = stage.effect === 'reverseAdvantage' ? this.s.classWheel[oppClass] === myClass : this.s.classWheel[myClass] === oppClass;
+    if (!beats || !adv) return { amount: 0, beats, cancelled: false };
+    const cancelled = this.active(q, 'cancelAdvantage').length > 0;
+    return { amount: cancelled ? 0 : adv, beats, cancelled };
+  }
+
+  // Works out each side's total with a line-by-line breakdown.
   scoreBattle() {
     const b = this.battle;
     const stage = ST[b.stageId];
     const out = {};
+    // Ramblin' Evil Mushroom swaps printed Power; two of them cancel out
+    const swaps = [0, 1].reduce((n, p) => n + this.active(p, 'swapPower').length, 0) % 2 === 1;
+    // Bob-omb: no stage bonus for either fighter
+    const noStage = [0, 1].some(p => this.active(p, 'noStageBonus').length);
     for (const p of [b.attacker, b.defender]) {
       const q = this.other(p);
       const me = F[b.fighters[p]];
       const opp = F[b.fighters[q]];
       const myClass = this.classOf(p);
       const oppClass = this.classOf(q);
+      const myPow = swaps ? opp.power : me.power;
+      const oppPow = swaps ? me.power : opp.power;
       const lines = stage.effect === 'noPrintedPower'
         ? [[`${me.name} printed Power (doesn't count here)`, 0]]
-        : [[`${me.name} printed Power`, me.power]];
+        : [[swaps ? `${me.name} printed Power (swapped: ${opp.name}'s)` : `${me.name} printed Power`, myPow]];
       // class advantage (Midgar runs the wheel backwards)
-      let adv = stage.effect === 'noClassAdvantage' ? 0 : stage.effect === 'doubleClassAdvantage' ? 2 * this.s.classAdvantage : this.s.classAdvantage;
-      const beats = stage.effect === 'reverseAdvantage' ? this.s.classWheel[oppClass] === myClass : this.s.classWheel[myClass] === oppClass;
-      if (beats && adv > 0) {
-        if (this.active(q, 'cancelAdvantage').length) lines.push(['Class advantage (cancelled by Franklin Badge)', 0]);
-        else lines.push([stage.effect === 'reverseAdvantage' ? `Reversed class advantage (${myClass} over ${oppClass})` : `Class advantage (${myClass} beats ${oppClass})`, adv]);
+      const mine = this.advantageOf(p), theirs = this.advantageOf(q);
+      if (mine.beats && (mine.amount || mine.cancelled)) {
+        if (mine.cancelled) lines.push(['Class advantage (cancelled by Franklin Badge)', 0]);
+        else lines.push([stage.effect === 'reverseAdvantage' ? `Reversed class advantage (${myClass} over ${oppClass})` : `Class advantage (${myClass} beats ${oppClass})`, mine.amount]);
       }
       if (p === b.attacker && b.perfect) lines.push(['Perfect launch', this.s.perfectBonus]);
       if (p === b.attacker && b.autoLanded) lines.push(['Auto-landed after missing', -this.s.autoLandPenalty]);
       // stage bonus
       const bonusClass = stage.effect === 'swapBonus' ? oppClass : myClass;
-      let mult = (stage.effect === 'doubleStageBonus' ? 2 : 1) * (this.active(p, 'doubleOwnStageBonus').length ? 2 : 1);
-      lines.push([`${stage.name} bonus (${bonusClass}${mult > 1 ? `, x${mult}` : ''})`, stage.bonus[bonusClass] * mult]);
+      const mult = (stage.effect === 'doubleStageBonus' ? 2 : 1) * (this.active(p, 'doubleOwnStageBonus').length ? 2 : 1);
+      if (noStage) lines.push([`${stage.name} bonus (cancelled by Bob-omb)`, 0]);
+      else lines.push([`${stage.name} bonus (${bonusClass}${mult > 1 ? `, x${mult}` : ''})`, stage.bonus[bonusClass] * mult]);
       // bronze stage effects
-      if (stage.effect === 'lowerPowerBonus' && me.power < opp.power) lines.push([`${stage.name}: lower printed Power`, 100]);
-      if (stage.effect === 'lowPowerBonus' && me.power <= 450) lines.push([`${stage.name}: printed Power 450 or less`, 100]);
+      if (stage.effect === 'lowerPowerBonus' && myPow < oppPow) lines.push([`${stage.name}: lower printed Power`, 100]);
+      if (stage.effect === 'lowPowerBonus' && myPow <= 450) lines.push([`${stage.name}: printed Power 450 or less`, 100]);
       if (stage.effect === 'comebackBonus' && this.wins(p) < this.wins(q)) lines.push([`${stage.name}: fewer stages won`, 100]);
-      if (stage.effect === 'highPowerPenalty' && me.power >= 500) lines.push([`${stage.name}: printed Power 500 or more`, -100]);
+      if (stage.effect === 'highPowerPenalty' && myPow >= 500) lines.push([`${stage.name}: printed Power 500 or more`, -100]);
       if (stage.effect === 'attackerBonus' && p === b.attacker) lines.push([`${stage.name}: launched here`, 100]);
       if (stage.effect === 'defenderBonus' && p === b.defender) lines.push([`${stage.name}: was here first`, 100]);
       if (stage.effect === 'allyBonus') {
         const allies = this.onField(p).filter(f => f.uid !== b.uid).length;
         if (allies) lines.push([`${stage.name}: ${allies} ally${allies > 1 ? ' fighters' : ''} on the field`, 100 * allies]);
       }
-      // items
+      // your items
       for (const rec of b.played[p]) {
         const it = IT[rec.itemId];
         if (rec.cancelled) { lines.push([`${it.name} (cancelled)`, 0]); continue; }
         let v = null;
         if (it.effect === 'classBoost') v = myClass === it.class ? 150 : 50;
         if (it.effect === 'flat') v = it.amount;
-        if (it.effect === 'lowPowerBoost') v = me.power <= 450 ? 100 : 50;
+        if (it.effect === 'lowPowerBoost') v = myPow <= 450 ? 100 : 50;
         if (it.effect === 'attackerBoost') v = p === b.attacker ? 100 : 0;
         if (it.effect === 'defenderBoost') v = p === b.defender ? 100 : 0;
         if (it.effect === 'comebackBoost') v = 150;
+        if (it.effect === 'advantageBoost') v = mine.amount > 0 ? 150 : 0;
+        if (it.effect === 'underdogBoost') v = theirs.amount > 0 ? 150 : 0;
         if (v !== null) lines.push([it.name, v]);
       }
-      out[p] = { lines, total: lines.reduce((s, [, v]) => s + v, 0) };
+      // the opponent's Lightning
+      for (const rec of this.active(q, 'weakenOpponent')) lines.push([`${IT[rec.itemId].name} (from opponent)`, -100]);
+      out[p] = { lines, total: lines.reduce((sum, [, v]) => sum + v, 0) };
     }
     return out;
   }
@@ -575,9 +601,11 @@ class Game {
     const lf = b.fighters[loser];
     this.players[winner].stats.battlesWon++;
     this.fstat(winner, wf).wins++;
-    if (stage.effect !== 'noDefeat') { this.players[winner].stats.kos++; this.fstat(winner, wf).kos++; }
+    const survives = stage.effect === 'noDefeat' || this.active(loser, 'surviveDefeat').length > 0;
+    if (!survives) { this.players[winner].stats.kos++; this.fstat(winner, wf).kos++; }
     this.players[winner].fighters.unused.push(wf);
-    if (stage.effect === 'noDefeat') {
+    const saved = stage.effect === 'noDefeat' || this.active(loser, 'surviveDefeat').length > 0;
+    if (saved) {
       this.players[loser].fighters.unused.push(lf);
     } else {
       this.players[loser].fighters.defeated.push(lf);
@@ -586,7 +614,7 @@ class Game {
     this.field = this.field.filter(f => f.uid !== b.uid);
     for (const pl of this.players) delete pl.peeks[b.uid];
     this.say(`${F[wf].name} ${score[winner].total} vs ${F[lf].name} ${score[loser].total}. ${this.name(winner)} wins ${stage.name}!` +
-      (stage.effect === 'noDefeat' ? ` ${F[lf].name} isn't defeated.` : ` ${F[lf].name} is defeated.`));
+      (saved ? ` ${F[lf].name} isn't defeated${stage.effect === 'noDefeat' ? '' : ' (Fairy Bottle)'}.` : ` ${F[lf].name} is defeated.`));
     let stolen = null;
     if (stage.effect === 'stealItem' && this.players[loser].items.unused.length) {
       const pool = this.players[loser].items.unused;
@@ -596,7 +624,7 @@ class Game {
       stolen = taken;
       this.say(`${this.name(winner)} takes ${IT[taken].name} from ${this.name(loser)}.`);
     }
-    this.events.push({ type: 'battleResult', winner, loser, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: stage.effect !== 'noDefeat', stolen });
+    this.events.push({ type: 'battleResult', winner, loser, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker, defeated: !saved, stolen });
     this.lastBattle = { winner, score, stageId: stage.id, fighters: b.fighters, attacker: b.attacker };
     this.battle = null;
     this.phase = 'turn';
@@ -618,7 +646,8 @@ class Game {
   resolveDoubleKO(score) {
     const b = this.battle;
     const stage = ST[b.stageId];
-    for (const p of [0, 1]) this.players[p].fighters.defeated.push(b.fighters[p]);
+    const fairy = p => this.active(p, 'surviveDefeat').length > 0;
+    for (const p of [0, 1]) (fairy(p) ? this.players[p].fighters.unused : this.players[p].fighters.defeated).push(b.fighters[p]);
     this.field = this.field.filter(f => f.uid !== b.uid);
     for (const pl of this.players) delete pl.peeks[b.uid];
     this.say(`Double KO on ${stage.name}! ${F[b.fighters[0]].name} and ${F[b.fighters[1]].name} are both defeated, and nobody wins the stage.`);
@@ -649,7 +678,7 @@ class Game {
       turn: this.turn,
       luckMode: this.luckMode,
       stageArt: this.stageArt,
-      settings: { powerBudget: this.s.powerBudget, winsNeeded: this.s.winsNeeded, classWheel: this.s.classWheel, maxMissStreak: this.s.maxMissStreak },
+      settings: { itemBudget: this.s.itemBudget, powerBudget: this.s.powerBudget, winsNeeded: this.s.winsNeeded, classWheel: this.s.classWheel, maxMissStreak: this.s.maxMissStreak },
       winner: this.winner,
       endReason: this.endReason,
       refillBy: this.refillBy,

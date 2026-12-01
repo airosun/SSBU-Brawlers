@@ -23,5 +23,6 @@
   },
   "disconnectForfeitSeconds": 60,
   "maxMissStreak": 2,
-  "autoLandPenalty": 30
+  "autoLandPenalty": 30,
+  "itemBudget": 6
 }

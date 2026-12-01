@@ -182,7 +182,9 @@ test('random full games always finish', () => {
 });
 
 test('item data uses only effects the engine knows', () => {
-  const known = new Set(['classBoost', 'cancelAdvantage', 'flat', 'lowPowerBoost', 'attackerBoost', 'defenderBoost', 'comebackBoost', 'changeClass', 'doubleOwnStageBonus', 'cancelItem', 'warp', 'pitfall', 'peek']);
+  const known = new Set(['classBoost', 'cancelAdvantage', 'flat', 'lowPowerBoost', 'attackerBoost', 'defenderBoost', 'comebackBoost', 'changeClass', 'doubleOwnStageBonus', 'cancelItem', 'warp', 'pitfall', 'peek',
+    'advantageBoost', 'underdogBoost', 'weakenOpponent', 'surviveDefeat', 'swapPower', 'noStageBonus']);
+  ITEMS.forEach(i => assert.ok([1, 2, 3].includes(i.cost), `${i.id} has a cost`));
   ITEMS.forEach(i => assert.ok(known.has(i.effect), i.id));
 });
 
@@ -313,4 +315,72 @@ test('Poké Ball rejects a missing or made-up class', () => {
   assert.throws(() => g.act(0, { type: 'battleItem', itemId: 'poke-ball' }), /Choose a class/);
   assert.throws(() => g.act(0, { type: 'battleItem', itemId: 'poke-ball', chosenClass: 'Wizard' }), /Choose a class/);
   assert.deepEqual(g.players[0].items.unused, ['poke-ball']); // not used up by the bad tries
+});
+
+test('the item budget: 6 points for 3 items', () => {
+  const g = new Game({ settings: BIG });
+  // Poké Ball 3 + Super Mushroom 2 + Beam Sword 2 = 7
+  assert.throws(() => g.act(0, { type: 'loadout', ...LOAD_A, items: ['beam-sword', 'super-mushroom', 'poke-ball'] }), /item budget/);
+  // Poké Ball 3 + Maxim Tomato 1 + Beam Sword 2 = 6
+  g.act(0, { type: 'loadout', ...LOAD_A, items: ['beam-sword', 'maxim-tomato', 'poke-ball'] });
+  assert.ok(g.players[0].loadout);
+});
+
+// Player 1 attacks Player 2's defender; each side plays the given item (if any), then both pass.
+function itemBattle({ stage = 'final-destination', attacker = 'mario', defender = 'link', mine, theirs }) {
+  const g = setUp();
+  g.field[0].stageId = stage;
+  g.field[0].occupant = { player: 1, fighterId: defender, order: 1 };
+  g.players[1].fighters.unused = g.players[1].fighters.unused.filter(f => f !== defender);
+  g.players[0].items.unused = mine ? [mine] : [];
+  g.players[1].items.unused = theirs ? [theirs] : [];
+  g.current = 0; g.phase = 'turn';
+  launch(g, attacker, g.field[0].uid, 'miss'); // a miss rests Mario, so put him back
+  g.players[0].fighters.resting = []; g.players[0].fighters.unused.push(attacker); g.players[0].missStreak = 0;
+  g.current = 0; g.phase = 'turn';
+  g.act(0, { type: 'startLaunch', fighterId: attacker, uid: g.field[0].uid, now: 0 });
+  const L = g.launch; let ms = 0;
+  for (let t = 0; t < 4000; t++) { const d = Math.abs(Game.markerAt(L, t / 1000) - L.zoneCenter); if (d <= L.zoneWidth / 2 && d > L.perfectWidth / 2) { ms = t; break; } }
+  g.act(0, { type: 'stopLaunch', elapsedMs: ms, now: ms });
+  while (g.phase === 'battle') {
+    const p = g.battle.toAct, it = g.players[p].items.unused[0];
+    if (it && g.canPlayItem(p, it)) g.act(p, { type: 'battleItem', itemId: it });
+    else g.act(p, { type: 'battlePass' });
+  }
+  return g;
+}
+const total = (g, p) => g.lastBattle.score[p].total;
+
+test('Lightning gives the opponent -100', () => {
+  const g = itemBattle({ mine: 'lightning' }); // Link 520 + Heavy beats Brawler 100 + FD 100 - Lightning 100
+  assert.equal(total(g, 1), 620);
+  assert.ok(g.lastBattle.score[1].lines.some(([l, v]) => l.startsWith('Lightning') && v === -100));
+});
+
+test('Fairy Bottle keeps a losing fighter out of the KO pile', () => {
+  const g = itemBattle({ attacker: 'kirby', theirs: 'fairy-bottle' }); // Kirby 680 beats Link 620
+  assert.equal(g.lastBattle.winner, 0);
+  assert.ok(!g.players[1].fighters.defeated.includes('link'));
+  assert.ok(g.players[1].fighters.unused.includes('link'));
+});
+
+test("Ramblin' Evil Mushroom swaps printed Power", () => {
+  const g = itemBattle({ attacker: 'kirby', defender: 'link', theirs: 'ramblin-evil-mushroom' }); // Kirby 580, Link 520
+  assert.ok(g.lastBattle.score[0].lines.some(([l, v]) => l.includes('swapped') && v === 520));
+  assert.ok(g.lastBattle.score[1].lines.some(([l, v]) => l.includes('swapped') && v === 580));
+});
+
+test('Bob-omb cancels both stage bonuses', () => {
+  const g = itemBattle({ mine: 'bob-omb' });
+  for (const p of [0, 1]) assert.ok(g.lastBattle.score[p].lines.some(([l, v]) => l.includes('cancelled by Bob-omb') && v === 0));
+});
+
+test('Killing Edge needs class advantage; Ore Club needs the opponent to have it', () => {
+  // Luigi (Grappler) vs Pit (Brawler): Brawler beats Grappler, so Pit has the advantage
+  let g = itemBattle({ attacker: 'luigi', defender: 'pit', mine: 'ore-club' });
+  assert.ok(g.lastBattle.score[0].lines.some(([l, v]) => l === 'Ore Club' && v === 150));
+  g = itemBattle({ attacker: 'luigi', defender: 'pit', mine: 'killing-edge' });
+  assert.ok(g.lastBattle.score[0].lines.some(([l, v]) => l === 'Killing Edge' && v === 0));
+  g = itemBattle({ attacker: 'luigi', defender: 'pit', theirs: 'killing-edge' });
+  assert.ok(g.lastBattle.score[1].lines.some(([l, v]) => l === 'Killing Edge' && v === 150));
 });

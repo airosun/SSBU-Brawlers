@@ -24,3 +24,11 @@ Recommended: about 200 x 200 px, square, transparent background.
 | warp-star.png | Warp Star |
 | pitfall.png | Pitfall |
 | assist-trophy.png | Assist Trophy |
+| killing-edge.png | Killing Edge |
+| ore-club.png | Ore Club |
+| lightning.png | Lightning |
+| fairy-bottle.png | Fairy Bottle |
+| ramblin-evil-mushroom.png | Ramblin’ Evil Mushroom |
+| bob-omb.png | Bob-omb |
+
+Use lowercase `.png` file names.

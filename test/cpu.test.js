@@ -12,7 +12,8 @@ test('CPU loadouts are always legal', () => {
   const rng = rngFrom(3);
   for (let i = 0; i < 300; i++) {
     const g = new Game({ seed: i });
-    g.act(0, { type: 'loadout', ...cpu.buildLoadout(rng, SETTINGS.powerBudget) });
+    const l = cpu.buildLoadout(rng, SETTINGS.powerBudget);
+    g.act(0, { type: 'loadout', ...l }); // throws if over the Power or item budget
     assert.ok(g.players[0].loadout);
   }
 });

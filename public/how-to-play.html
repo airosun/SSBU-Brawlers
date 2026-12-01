@@ -41,7 +41,7 @@
     <ul>
       <li><b>3 different fighters</b> whose Power adds up to <b id="budget">1500</b> or less. Strong fighters cost more of your budget, so a team with one star usually needs a cheaper fighter too.</li>
       <li><b>3 stages:</b> 1 gold, 1 silver and 1 bronze.</li>
-      <li><b>3 items:</b> 1 red, 1 blue and 1 green. Each item can be used once per game.</li>
+      <li><b>3 items:</b> 1 red, 1 blue and 1 green, costing <b id="ibudget">6</b> points or less in total. Each item costs 1 to 3 points: strong items like Poké Ball and Pitfall cost 3, simple boosts like Maxim Tomato cost 1. Each item can be used once per game.</li>
     </ul>
     <p class="muted">Your opponent can't see your loadout. They only see a fighter once it lands, and a stage once it flips in a battle.</p>
   </div>
@@ -147,6 +147,7 @@
   const chip = c => `<span class="chip" style="background:var(--${c})">${c}</span>`;
   fetch('/api/data').then(r => r.json()).then(D => {
     document.getElementById('budget').textContent = D.settings.powerBudget;
+    document.getElementById('ibudget').textContent = D.settings.itemBudget;
     const wheel = D.settings.classWheel;
     const order = []; let c = Object.keys(wheel)[0];
     for (let i = 0; i < 6; i++) { order.push(c); c = wheel[c]; }
@@ -156,8 +157,8 @@
       ['Silver', 'Bronze', 'Gold'].flatMap(fr => D.stages.filter(s => s.frame === fr)).map(s =>
         `<tr><td><b>${esc(s.name)}</b></td><td>${s.frame}</td>${classes.map(c => { const v = s.bonus[c]; return `<td class="num ${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</td>`; }).join('')}<td>${esc(s.text || '')}</td></tr>`).join('');
     const when = { battle: 'During a battle', beforeLaunch: 'Before you launch', afterOpponentLands: 'After your opponent lands on an empty stage' };
-    document.getElementById('itemTable').innerHTML = '<tr><th>Item</th><th>Color</th><th>When</th><th>Effect</th></tr>' +
-      D.items.map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${i.color}</td><td>${when[i.timing] || ''}</td><td>${esc(i.text)}</td></tr>`).join('');
+    document.getElementById('itemTable').innerHTML = '<tr><th>Item</th><th>Color</th><th>Cost</th><th>When</th><th>Effect</th></tr>' +
+      ['Red', 'Blue', 'Green'].flatMap(c => D.items.filter(i => i.color === c)).map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${i.color}</td><td class="num">${i.cost}</td><td>${when[i.timing] || ''}</td><td>${esc(i.text)}</td></tr>`).join('');
   }).catch(() => {});
 }
 </script>

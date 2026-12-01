@@ -362,7 +362,9 @@ function renderLoadout() {
   const teamClasses = [...new Set(team.map(f => f.class))];
   const fightersOk = ui.fighters.length === 3 && power <= budget;
   const stagesOk = Object.keys(ui.stages).length === 3;
-  const itemsOk = Object.keys(ui.items).length === 3;
+  const itemBudget = game.settings.itemBudget;
+  const itemCost = Object.values(ui.items).reduce((sum, id) => sum + I(id).cost, 0);
+  const itemsOk = Object.keys(ui.items).length === 3 && itemCost <= itemBudget;
   const step = Math.min(ui.step, fightersOk ? (stagesOk ? 3 : 2) : 1);
   ui.step = step;
 
@@ -374,7 +376,7 @@ function renderLoadout() {
     }).join('<span class="wline"></span>')}</div>
     <div class="row team-row">
       <div class="team-mini">${team.map(f => `<span class="tm">${imgTag('fighters', f.id, 'tm-img')}<span><b>${esc(f.name)}</b><br>${chip(f.class)}${f.power}</span></span>`).join('') || '<span class="muted small">No fighters picked yet</span>'}</div>
-      <div class="row" style="margin-left:auto"><strong class="${power > budget ? 'neg' : ''}">${power} / ${budget} Power</strong><button class="ghost" id="random">Random team</button><button class="ghost" id="wheelBtn">Class wheel</button></div>
+      <div class="row" style="margin-left:auto"><strong class="${power > budget ? 'neg' : ''}">${power} / ${budget} Power</strong>${step === 3 ? `<strong class="${itemCost > itemBudget ? 'neg' : ''}">${itemCost} / ${itemBudget} item points</strong>` : ''}<button class="ghost" id="random">Random team</button><button class="ghost" id="wheelBtn">Class wheel</button></div>
     </div>
     <div class="budget ${power > budget ? 'over' : ''}"><i style="width:${Math.min(100, (power / budget) * 100)}%"></i></div>
   </div>`;
@@ -427,22 +429,28 @@ function renderLoadout() {
     const helps = it => it.effect === 'classBoost' ? team.filter(f => f.class === it.class) : [];
     const pass = it => (!q || it.name.toLowerCase().includes(q) || it.text.toLowerCase().includes(q))
       && (filt === 'all' || (filt === 'team' ? helps(it).length > 0 : it.effect === 'classBoost' && it.class === filt));
+    // cost of everything else you've picked, so we can tell which items still fit
+    const costWithout = color => Object.entries(ui.items).filter(([c]) => c !== color).reduce((sum, [, id]) => sum + I(id).cost, 0);
     body = `<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">3. Pick 1 item of each color</h2>
         <input id="itemSearch" placeholder="Search items or effects" value="${esc(ui.itemSearch || '')}"></div>
-      <p class="muted small">Red items that boost one of your fighters' classes are highlighted. Blue and green items work for any class.</p>
+      <div class="ipoints"><b class="${itemCost > itemBudget ? 'neg' : ''}">${itemCost} / ${itemBudget} item points</b>
+        <span class="pips-cost">${Array.from({ length: itemBudget }, (_, i) => `<i class="${i < itemCost ? 'on' : ''}"></i>`).join('')}</span>
+        <span class="small muted">Each item costs 1 to 3 points. Stronger items cost more.</span></div>
+      <p class="muted small">Red items that boost one of your fighters' classes are highlighted. Blue and green items work for any class. Items that would go over the budget are dimmed.</p>
       <div class="row small" style="gap:6px;margin-bottom:6px"><span class="muted">Show items that boost:</span></div>
       ${classChips('itemFilter', [['team', 'My team']])}
       ${['Red', 'Blue', 'Green'].map(c => {
         const list = D.items.filter(i => i.color === c && pass(i));
         return `<h3>${c} ${ui.items[c] ? `<span class="small" style="color:var(--ok)">· ${esc(I(ui.items[c]).name)} picked</span>` : ''}</h3>
           <div class="hand-row">${list.map(i => { const h = helps(i);
-            return `<button class="icard ${i.color} ${ui.items[c] === i.id ? 'sel' : ''} ${h.length ? 'helps' : ''}" data-i="${i.id}" data-c="${c}">${imgTag('items', i.id, 'iimg')}<b>${esc(i.name)}</b><span>${esc(i.text)}</span>${h.length ? `<em class="helps-tag">+150 for ${h.map(f => esc(f.name)).join(', ')}</em>` : ''}</button>`; }).join('') || '<span class="muted small">No items of this color match the filter.</span>'}</div>`;
+            const over = ui.items[c] !== i.id && costWithout(c) + i.cost > itemBudget;
+            return `<button class="icard ${i.color} ${ui.items[c] === i.id ? 'sel' : ''} ${h.length ? 'helps' : ''} ${over ? 'dim' : ''}" data-i="${i.id}" data-c="${c}" ${over ? `title="Over the ${itemBudget}-point budget with your other items"` : ''}>${imgTag('items', i.id, 'iimg')}<span class="cost">${'●'.repeat(i.cost)}<span class="sr">${i.cost} points</span></span><b>${esc(i.name)}</b><span>${esc(i.text)}</span>${h.length ? `<em class="helps-tag">+150 for ${h.map(f => esc(f.name)).join(', ')}</em>` : ''}</button>`; }).join('') || '<span class="muted small">No items of this color match the filter.</span>'}</div>`;
       }).join('')}</div>`;
   }
 
   const footer = `<div class="wizard-nav">
     ${step > 1 ? `<button class="ghost" id="prevStep">← Back</button>` : '<span></span>'}
-    <span class="small muted">${step === 1 ? (fightersOk ? 'Team ready' : `${3 - ui.fighters.length > 0 ? `Pick ${3 - ui.fighters.length} more` : 'Over budget'}`) : step === 2 ? `${Object.keys(ui.stages).length} / 3 stages` : `${Object.keys(ui.items).length} / 3 items`}</span>
+    <span class="small muted">${step === 1 ? (fightersOk ? 'Team ready' : `${3 - ui.fighters.length > 0 ? `Pick ${3 - ui.fighters.length} more` : 'Over budget'}`) : step === 2 ? `${Object.keys(ui.stages).length} / 3 stages` : `${Object.keys(ui.items).length} / 3 items · ${itemCost} / ${itemBudget} points${itemCost > itemBudget ? ' (over budget)' : ''}`}</span>
     ${step === 1 ? `<button id="nextStep" ${fightersOk ? '' : 'disabled'}>Next: stages →</button>`
       : step === 2 ? `<button id="nextStep" ${stagesOk ? '' : 'disabled'}>Next: items →</button>`
       : `<button id="lock" ${itemsOk ? '' : 'disabled'}>Lock in team</button>`}

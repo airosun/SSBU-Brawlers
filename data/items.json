@@ -6,7 +6,8 @@
     "timing": "battle",
     "effect": "classBoost",
     "class": "Swordie",
-    "text": "+150 if your fighter is a Swordie. Otherwise +50."
+    "text": "+150 if your fighter is a Swordie. Otherwise +50.",
+    "cost": 2
   },
   {
     "id": "hammer",
@@ -15,7 +16,8 @@
     "timing": "battle",
     "effect": "classBoost",
     "class": "Heavy",
-    "text": "+150 if your fighter is a Heavy. Otherwise +50."
+    "text": "+150 if your fighter is a Heavy. Otherwise +50.",
+    "cost": 2
   },
   {
     "id": "ray-gun",
@@ -24,7 +26,8 @@
     "timing": "battle",
     "effect": "classBoost",
     "class": "Zoner",
-    "text": "+150 if your fighter is a Zoner. Otherwise +50."
+    "text": "+150 if your fighter is a Zoner. Otherwise +50.",
+    "cost": 2
   },
   {
     "id": "bunny-hood",
@@ -33,7 +36,8 @@
     "timing": "battle",
     "effect": "classBoost",
     "class": "Rushdown",
-    "text": "+150 if your fighter is a Rushdown. Otherwise +50."
+    "text": "+150 if your fighter is a Rushdown. Otherwise +50.",
+    "cost": 2
   },
   {
     "id": "beetle",
@@ -42,7 +46,8 @@
     "timing": "battle",
     "effect": "classBoost",
     "class": "Grappler",
-    "text": "+150 if your fighter is a Grappler. Otherwise +50."
+    "text": "+150 if your fighter is a Grappler. Otherwise +50.",
+    "cost": 2
   },
   {
     "id": "home-run-bat",
@@ -51,7 +56,8 @@
     "timing": "battle",
     "effect": "classBoost",
     "class": "Brawler",
-    "text": "+150 if your fighter is a Brawler. Otherwise +50."
+    "text": "+150 if your fighter is a Brawler. Otherwise +50.",
+    "cost": 2
   },
   {
     "id": "franklin-badge",
@@ -59,7 +65,8 @@
     "color": "Red",
     "timing": "battle",
     "effect": "cancelAdvantage",
-    "text": "Cancel your opponent's class advantage in this battle."
+    "text": "Cancel your opponent's class advantage in this battle.",
+    "cost": 1
   },
   {
     "id": "maxim-tomato",
@@ -68,7 +75,8 @@
     "timing": "battle",
     "effect": "flat",
     "amount": 50,
-    "text": "+50."
+    "text": "+50.",
+    "cost": 1
   },
   {
     "id": "super-mushroom",
@@ -76,7 +84,8 @@
     "color": "Blue",
     "timing": "battle",
     "effect": "lowPowerBoost",
-    "text": "+100 if your fighter's printed Power is 450 or less. Otherwise +50."
+    "text": "+100 if your fighter's printed Power is 450 or less. Otherwise +50.",
+    "cost": 2
   },
   {
     "id": "fire-flower",
@@ -84,7 +93,8 @@
     "color": "Blue",
     "timing": "battle",
     "effect": "attackerBoost",
-    "text": "+100 if you launched this turn."
+    "text": "+100 if you launched this turn.",
+    "cost": 1
   },
   {
     "id": "heart-container",
@@ -92,7 +102,8 @@
     "color": "Blue",
     "timing": "battle",
     "effect": "defenderBoost",
-    "text": "+100 if your fighter was already standing on this stage."
+    "text": "+100 if your fighter was already standing on this stage.",
+    "cost": 1
   },
   {
     "id": "super-star",
@@ -100,7 +111,8 @@
     "color": "Blue",
     "timing": "battle",
     "effect": "comebackBoost",
-    "text": "+150. Play only if you've won fewer stages than your opponent."
+    "text": "+150. Play only if you've won fewer stages than your opponent.",
+    "cost": 2
   },
   {
     "id": "poke-ball",
@@ -108,7 +120,8 @@
     "color": "Green",
     "timing": "battle",
     "effect": "changeClass",
-    "text": "Your fighter counts as any class you choose for this battle."
+    "text": "Your fighter counts as any class you choose for this battle.",
+    "cost": 3
   },
   {
     "id": "smash-ball",
@@ -116,7 +129,8 @@
     "color": "Green",
     "timing": "battle",
     "effect": "doubleOwnStageBonus",
-    "text": "Double your fighter's stage bonus. A negative bonus doubles too."
+    "text": "Double your fighter's stage bonus. A negative bonus doubles too.",
+    "cost": 3
   },
   {
     "id": "timer",
@@ -124,7 +138,8 @@
     "color": "Green",
     "timing": "battle",
     "effect": "cancelItem",
-    "text": "Cancel the last item your opponent played in this battle. It still goes to their used pile."
+    "text": "Cancel the last item your opponent played in this battle. It still goes to their used pile.",
+    "cost": 2
   },
   {
     "id": "warp-star",
@@ -132,7 +147,8 @@
     "color": "Green",
     "timing": "beforeLaunch",
     "effect": "warp",
-    "text": "Move one of your standing fighters to an empty stage instead of launching this turn."
+    "text": "Move one of your standing fighters to an empty stage instead of launching this turn.",
+    "cost": 1
   },
   {
     "id": "pitfall",
@@ -140,7 +156,8 @@
     "color": "Green",
     "timing": "afterOpponentLands",
     "effect": "pitfall",
-    "text": "Send that fighter back to its owner's unused pile."
+    "text": "Send that fighter back to its owner's unused pile.",
+    "cost": 3
   },
   {
     "id": "assist-trophy",
@@ -148,6 +165,61 @@
     "color": "Green",
     "timing": "beforeLaunch",
     "effect": "peek",
-    "text": "Look at one face-down stage on the field."
+    "text": "Look at one face-down stage on the field.",
+    "cost": 1
+  },
+  {
+    "id": "killing-edge",
+    "name": "Killing Edge",
+    "color": "Red",
+    "timing": "battle",
+    "effect": "advantageBoost",
+    "cost": 1,
+    "text": "+150 if your fighter has class advantage in this battle."
+  },
+  {
+    "id": "ore-club",
+    "name": "Ore Club",
+    "color": "Red",
+    "timing": "battle",
+    "effect": "underdogBoost",
+    "cost": 1,
+    "text": "+150 if your opponent has class advantage over your fighter."
+  },
+  {
+    "id": "lightning",
+    "name": "Lightning",
+    "color": "Blue",
+    "timing": "battle",
+    "effect": "weakenOpponent",
+    "cost": 2,
+    "text": "Your opponent’s fighter gets -100."
+  },
+  {
+    "id": "fairy-bottle",
+    "name": "Fairy Bottle",
+    "color": "Blue",
+    "timing": "battle",
+    "effect": "surviveDefeat",
+    "cost": 2,
+    "text": "If your fighter loses this battle, it goes back to your hand instead of being defeated."
+  },
+  {
+    "id": "ramblin-evil-mushroom",
+    "name": "Ramblin’ Evil Mushroom",
+    "color": "Green",
+    "timing": "battle",
+    "effect": "swapPower",
+    "cost": 3,
+    "text": "Swap both fighters’ printed Power for this battle."
+  },
+  {
+    "id": "bob-omb",
+    "name": "Bob-omb",
+    "color": "Green",
+    "timing": "battle",
+    "effect": "noStageBonus",
+    "cost": 2,
+    "text": "Neither fighter gets a stage bonus in this battle."
   }
 ]

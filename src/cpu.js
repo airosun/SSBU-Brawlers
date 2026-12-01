@@ -75,12 +75,28 @@ function buildLoadout(rng = Math.random, budget = SETTINGS.powerBudget) {
   classes.forEach(c => (counts[c] = (counts[c] || 0) + 1));
   const most = Math.max(...Object.values(counts));
   const mainClass = pick(Object.keys(counts).filter(c => counts[c] === most), rng);
-  const red = ITEMS.find(i => i.effect === 'classBoost' && i.class === mainClass);
-  const blue = lowCount >= 2 ? ITEMS.find(i => i.effect === 'lowPowerBoost') : pick(ITEMS.filter(i => ['attackerBoost', 'defenderBoost'].includes(i.effect)), rng);
+  // items: a rough value for this team, then the best trio that fits the item budget
   const stageBonusTotal = stages.reduce((sum, st) => sum + classes.reduce((a, c) => a + Math.max(0, st.bonus[c]), 0), 0);
-  const green = stageBonusTotal >= 600 ? ITEMS.find(i => i.effect === 'doubleOwnStageBonus') : pick(ITEMS.filter(i => ['changeClass', 'cancelItem'].includes(i.effect)), rng);
-
-  return { fighters: team.map(f => f.id), stages: stages.map(s => s.id), items: [red.id, blue.id, green.id] };
+  const itemValue = it => {
+    switch (it.effect) {
+      case 'classBoost': return 50 + 100 * (counts[it.class] || 0) / 3 + (it.class === mainClass ? 20 : 0);
+      case 'lowPowerBoost': return 50 + 50 * lowCount / 3;
+      case 'doubleOwnStageBonus': return stageBonusTotal / 6;
+      case 'changeClass': return 120;
+      case 'pitfall': return 110;
+      case 'weakenOpponent': return 100;
+      case 'swapPower': return 40 + (580 - team.reduce((a, f) => a + f.power, 0) / 3);
+      default: return 50;
+    }
+  };
+  const byColor = c => ITEMS.filter(i => i.color === c);
+  let bestItems = null;
+  for (const r of byColor('Red')) for (const bl of byColor('Blue')) for (const g of byColor('Green')) {
+    if (r.cost + bl.cost + g.cost > SETTINGS.itemBudget) continue;
+    const v = itemValue(r) + itemValue(bl) + itemValue(g) + rng() * 25; // a little variety
+    if (!bestItems || v > bestItems.v) bestItems = { v, ids: [r.id, bl.id, g.id] };
+  }
+  return { fighters: team.map(f => f.id), stages: stages.map(s => s.id), items: bestItems.ids };
 }
 
 // Rough battle strength of one of my fighters against a known opponent.
@@ -176,6 +192,12 @@ function decide(game, seat, level = 'normal', rng = Math.random) {
       if (it.effect === 'attackerBoost') return seat === b.attacker ? 100 : 0;
       if (it.effect === 'defenderBoost') return seat === b.defender ? 100 : 0;
       if (it.effect === 'lowPowerBoost') return F[b.fighters[seat]].power <= 450 ? 100 : 50;
+      if (it.effect === 'advantageBoost') return game.advantageOf(seat).amount > 0 ? 150 : 0;
+      if (it.effect === 'underdogBoost') return game.advantageOf(opp).amount > 0 ? 150 : 0;
+      if (it.effect === 'weakenOpponent') return 100;
+      if (it.effect === 'surviveDefeat') return 60;
+      if (it.effect === 'swapPower') return F[b.fighters[opp]].power - F[b.fighters[seat]].power;
+      if (it.effect === 'noStageBonus') { const st = STAGES.find(x => x.id === b.stageId); return st.bonus[game.classOf(opp)] - st.bonus[game.classOf(seat)]; }
       if (it.effect === 'cancelItem') return 120;
       if (it.effect === 'changeClass') return 100;
       if (it.effect === 'classBoost') return game.classOf(seat) === it.class ? 150 : 50;

@@ -455,3 +455,13 @@ button.big,.btn.big{min-height:50px;font-size:17px;text-align:center;text-decora
 .classpick:hover{background:color-mix(in srgb,var(--fc) 25%,var(--panel2))}
 .figure.changed .base{animation:baseSwap .6s ease-out}
 @keyframes baseSwap{0%{transform:scale(1.25);filter:brightness(2)}100%{transform:none;filter:none}}
+
+/* item points */
+.ipoints{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0 2px}
+.pips-cost{display:inline-flex;gap:4px}
+.pips-cost i{width:16px;height:16px;border-radius:50%;border:2px solid var(--accent)}
+.pips-cost i.on{background:var(--accent)}
+.icard .cost{position:absolute;left:10px;bottom:8px;color:var(--accent);font-size:12px;letter-spacing:2px}
+.icard{padding-bottom:26px}
+.icard.dim{opacity:.4}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
