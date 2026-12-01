@@ -12,7 +12,7 @@ npm start        # http://localhost:3000
 npm test         # rules engine tests + a full match over sockets
 ```
 
-Open two browser tabs, create a room in one and join with the code in the other.
+Open two browser tabs, create a room in one and join with the code in the other. Or press **Play vs CPU** (Easy, Normal or Hard) to play the computer.
 
 ## How it's built
 
@@ -20,6 +20,7 @@ Open two browser tabs, create a room in one and join with the code in the other.
 | --- | --- |
 | `src/engine.js` | The rules engine: a server-side state machine for loadouts, setup, the Launch, battles, items, stage effects, refills and win checks. Every action is validated here. |
 | `server.js` | Express + Socket.IO. Rooms with 4-letter codes, per-player views that hide the opponent's hand and face-down stages, server-side Launch timing, rejoin after refresh, forfeit after 60 seconds disconnected. |
+| `src/cpu.js` | The CPU opponent. It sees only what a human would, picks a legal loadout under the budget, chooses attacks by Power and class matchup, plays items when it's behind, and lands launches at a rate set by difficulty. |
 | `public/` | A basic test client (lobby, loadout builder, field, Launch meter, battle item window, battle breakdown, log). The real UI comes in step 6. |
 | `data/` | Fighters, stages, items and settings, exported from the Fighter Roster spreadsheet. Change numbers here to rebalance. |
 

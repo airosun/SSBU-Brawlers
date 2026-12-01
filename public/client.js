@@ -40,7 +40,9 @@ fetch('/api/data').then(r => r.json()).then(d => { D = d; render(); });
 // ---------- screens ----------
 function render() {
   if (!D) return ($app.innerHTML = '<p>Loading…</p>');
-  document.getElementById('roomInfo').textContent = lobby ? `Room ${lobby.code}` : '';
+  document.getElementById('roomInfo').innerHTML = lobby ? (lobby.cpuLevel ? `vs ${esc(lobby.seats[1].name)} · <a href="#" id="leave" style="color:inherit">Leave</a>` : `Room ${esc(lobby.code)}`) : '';
+  const leave = document.getElementById('leave');
+  if (leave) leave.onclick = e => { e.preventDefault(); try { localStorage.removeItem('ssbuSeat'); } catch {} location.reload(); };
   if (!lobby) return renderHome();
   if (!game) return renderWaiting();
   const me = game.players[game.you];
@@ -54,11 +56,14 @@ function renderHome() {
     <p class="muted">Create a room and send the code to a friend, or join theirs.</p>
     <p><input id="name" placeholder="Your name" maxlength="20" style="width:100%"></p>
     <div class="row"><button id="create">Create room</button><label class="small"><input type="checkbox" id="luck" style="min-height:0"> Luck mode (roll instead of the meter)</label></div>
+    <h3>Play vs CPU</h3>
+    <div class="row"><select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select><button class="ghost" id="cpu">Play vs CPU</button></div>
     <h3>Join a room</h3>
     <div class="row"><input id="code" placeholder="Code" maxlength="4" style="width:110px;text-transform:uppercase"><button class="ghost" id="join">Join</button></div>
   </div>`;
   const name = () => document.getElementById('name').value;
   document.getElementById('create').onclick = () => socket.emit('createRoom', { name: name(), luckMode: document.getElementById('luck').checked });
+  document.getElementById('cpu').onclick = () => socket.emit('createRoom', { name: name(), luckMode: document.getElementById('luck').checked, vsCpu: true, cpuLevel: document.getElementById('level').value });
   document.getElementById('join').onclick = () => socket.emit('joinRoom', { code: document.getElementById('code').value, name: name() });
 }
 

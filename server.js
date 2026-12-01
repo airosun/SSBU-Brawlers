@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { Server } = require('socket.io');
 const { Game, RuleError, FIGHTERS, STAGES, ITEMS, SETTINGS } = require('./src/engine');
+const cpu = require('./src/cpu');
 
 const app = express();
 const server = http.createServer(app);
@@ -32,12 +33,39 @@ function broadcast(room, events = []) {
     if (!seat || !seat.socketId) return;
     const sock = io.sockets.sockets.get(seat.socketId);
     if (!sock) return;
-    const lobby = { code: room.code, seats: room.seats.map(s => s && { name: s.name, connected: !!s.socketId }), luckMode: room.luckMode };
+    const lobby = { code: room.code, seats: room.seats.map(s => s && { name: s.name, connected: !!s.socketId || !!s.cpu, cpu: !!s.cpu }), luckMode: room.luckMode, cpuLevel: room.cpuLevel || null };
     sock.emit('state', { lobby, game: room.game ? room.game.viewFor(i) : null });
     // private events (like an Assist Trophy peek) go only to their player
     events.filter(e => e.player === undefined || e.type !== 'peek' || e.player === i).forEach(e => sock.emit('event', e));
   });
   scheduleLaunchTimeout(room);
+  scheduleCpu(room);
+}
+
+// Let the CPU seat take its next action after a short "thinking" pause.
+function scheduleCpu(room) {
+  const g = room.game;
+  const seat = room.seats.findIndex(s => s && s.cpu);
+  if (!g || seat < 0 || g.phase === 'over' || room.cpuTimer) return;
+  const move = cpu.decide(g, seat, room.cpuLevel);
+  if (!move) return;
+  room.cpuTimer = setTimeout(() => {
+    room.cpuTimer = null;
+    if (room.game !== g) return;
+    try {
+      const a = { ...move.action, now: Date.now() };
+      broadcast(room, g.act(seat, a));
+    } catch (e) {
+      console.error('CPU move failed:', e.message);
+      // fall back to a safe move so the game never stalls
+      try {
+        if (g.phase === 'battle' && g.battle.toAct === seat) broadcast(room, g.act(seat, { type: 'battlePass' }));
+        else if (g.phase === 'reaction') broadcast(room, g.act(seat, { type: 'passReaction' }));
+        else if (g.phase === 'launch') broadcast(room, g.act(seat, { type: 'stopLaunch', elapsedMs: 0, now: Date.now() }));
+      } catch (e2) { console.error('CPU fallback failed:', e2.message); }
+      scheduleCpu(room);
+    }
+  }, move.delayMs);
 }
 
 function scheduleLaunchTimeout(room) {
@@ -70,11 +98,17 @@ io.on('connection', socket => {
     socket.emit('seat', { code: r.code, seat: i, token });
   }
 
-  socket.on('createRoom', ({ name, luckMode } = {}) => {
+  socket.on('createRoom', ({ name, luckMode, vsCpu, cpuLevel } = {}) => {
     name = String(name || '').trim().slice(0, 20) || 'Player 1';
     const r = { code: makeCode(), seats: [null, null], game: null, luckMode: !!luckMode, forfeitTimers: [] };
     rooms.set(r.code, r);
     sit(r, 0, name, crypto.randomUUID());
+    if (vsCpu) {
+      r.cpuLevel = cpu.DIFFICULTY[cpuLevel] ? cpuLevel : 'normal';
+      const label = { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[r.cpuLevel];
+      r.seats[1] = { name: `CPU (${label})`, cpu: true, socketId: null, token: null };
+      startGame(r);
+    }
     broadcast(r);
   });
 
@@ -109,6 +143,7 @@ io.on('connection', socket => {
     if (!room || !room.game || room.game.phase !== 'over') return;
     room.rematch = room.rematch || new Set();
     room.rematch.add(seatIndex);
+    room.seats.forEach((s, i) => { if (s && s.cpu) room.rematch.add(i); });
     if (room.rematch.size === 2) { room.rematch = null; startGame(room); }
     broadcast(room);
   });
@@ -123,7 +158,7 @@ io.on('connection', socket => {
     r.forfeitTimers[i] = setTimeout(() => {
       if (r.seats[i] && !r.seats[i].socketId) {
         if (r.game && r.game.phase !== 'over') broadcast(r, r.game.act(i, { type: 'forfeit' }));
-        if (r.seats.every(s => !s || !s.socketId)) rooms.delete(r.code);
+        if (r.seats.every(s => !s || s.cpu || !s.socketId)) { clearTimeout(r.cpuTimer); rooms.delete(r.code); }
       }
     }, secs * 1000);
     r.forfeitTimers[i].unref?.();
