@@ -14,7 +14,7 @@
  },
  {
   "id": "golden-banana",
-  "name": "Golden Banana",
+  "name": "Banandium Gem",
   "color": "Blue",
   "cost": 2,
   "timing": "battle",
@@ -23,7 +23,8 @@
   "fighter": "donkey-kong",
   "signature": true,
   "text": "+100. +50 more if DK was standing on the stage first.",
-  "lore": "DK guards his banana hoard"
+  "lore": "DK guards his banana hoard",
+  "image": "banandium-gem"
  },
  {
   "id": "master-sword",
@@ -88,7 +89,8 @@
   "fighter": "kirby",
   "signature": true,
   "text": "Kirby takes the opponent's class for this battle and gets +50.",
-  "lore": "Kirby swallows enemies and copies their power"
+  "lore": "Kirby swallows enemies and copies their power",
+  "image": "copy"
  },
  {
   "id": "reflector",
@@ -101,7 +103,8 @@
   "fighter": "fox",
   "signature": true,
   "text": "Any item the opponent plays this battle to lower Fox's Power is turned back on them.",
-  "lore": "Fox's reflector bounces shots back"
+  "lore": "Fox's reflector bounces shots back",
+  "image": "fox-reflector"
  },
  {
   "id": "light-ball",
@@ -140,7 +143,8 @@
   "fighter": "ness",
   "signature": true,
   "text": "The opponent gets -40 for each item they've played this game (max -160).",
-  "lore": "Paula's prayer reaches the enemy's heart"
+  "lore": "Paula's prayer reaches the enemy's heart",
+  "image": "paula"
  },
  {
   "id": "blue-falcon",
@@ -170,7 +174,7 @@
  },
  {
   "id": "golden-turnip",
-  "name": "Golden Turnip",
+  "name": "Stitch Face",
   "color": "Blue",
   "cost": 1,
   "timing": "battle",
@@ -179,7 +183,8 @@
   "fighter": "peach",
   "signature": true,
   "text": "+40, or a 1-in-6 chance of +150 instead.",
-  "lore": "Peach sometimes pulls a rare turnip"
+  "lore": "Peach sometimes pulls a rare turnip",
+  "image": "stitch-face"
  },
  {
   "id": "flower-power",
@@ -205,7 +210,8 @@
   "fighter": "bowser",
   "signature": true,
   "text": "+40 for each of your fighters still in the game (max +120).",
-  "lore": "Bowser commands an army of minions"
+  "lore": "Bowser commands an army of minions",
+  "image": "koopa-troopa"
  },
  {
   "id": "climbing-partner",
@@ -257,11 +263,12 @@
   "fighter": "dr-mario",
   "signature": true,
   "text": "+50, and any item the opponent plays to lower his Power has no effect.",
-  "lore": "The doctor prescribes a cure"
+  "lore": "The doctor prescribes a cure",
+  "image": "megavitamin"
  },
  {
   "id": "volt-tackle",
-  "name": "Volt Tackle",
+  "name": "Magnet",
   "color": "Blue",
   "cost": 2,
   "timing": "battle",
@@ -270,7 +277,8 @@
   "fighter": "pichu",
   "signature": true,
   "text": "+200, but Pichu is defeated after the battle even if it wins.",
-  "lore": "Pichu's electricity hurts itself too"
+  "lore": "Pichu's electricity hurts itself too",
+  "image": "magnet"
  },
  {
   "id": "arwing",
@@ -322,7 +330,8 @@
   "fighter": "young-link",
   "signature": true,
   "text": "+170. If he survives, Young Link rests afterwards.",
-  "lore": "A mask of terrible power"
+  "lore": "A mask of terrible power",
+  "image": "fierce-deity-mask"
  },
  {
   "id": "triforce-of-power",
@@ -339,7 +348,7 @@
  },
  {
   "id": "mega-stone",
-  "name": "Mega Stone",
+  "name": "Mewtwonite",
   "color": "Blue",
   "cost": 3,
   "timing": "battle",
@@ -348,7 +357,8 @@
   "fighter": "mewtwo",
   "signature": true,
   "text": "+150.",
-  "lore": "Mega Evolution unlocks Mewtwo's full power"
+  "lore": "Mega Evolution unlocks Mewtwo's full power",
+  "image": "mewtwonite"
  },
  {
   "id": "sword-of-seals",
@@ -452,7 +462,8 @@
   "fighter": "wario",
   "signature": true,
   "text": "+200, but only from the 6th turn of the game on.",
-  "lore": "The longer it builds up, the bigger the blast"
+  "lore": "The longer it builds up, the bigger the blast",
+  "image": "onion"
  },
  {
   "id": "cardboard-box",
@@ -491,7 +502,8 @@
   "fighter": "pokemon-trainer",
   "signature": true,
   "text": "Choose Rushdown, Grappler or Heavy as the class for this battle, and +30.",
-  "lore": "Swapping between Squirtle, Ivysaur and Charizard"
+  "lore": "Swapping between Squirtle, Ivysaur and Charizard",
+  "image": "premier-ball"
  },
  {
   "id": "rocketbarrel",
@@ -508,7 +520,7 @@
  },
  {
   "id": "pk-love",
-  "name": "PK Love",
+  "name": "Rope Snake",
   "color": "Blue",
   "cost": 2,
   "timing": "battle",
@@ -517,7 +529,8 @@
   "fighter": "lucas",
   "signature": true,
   "text": "+100. +150 instead if Ness is on your team.",
-  "lore": "The power of love, shared with a friend"
+  "lore": "The power of love, shared with a friend",
+  "image": "rope-snake"
  },
  {
   "id": "chaos-emeralds",
@@ -677,7 +690,7 @@
  },
  {
   "id": "battle-bond",
-  "name": "Battle Bond",
+  "name": "Greninjite",
   "color": "Blue",
   "cost": 2,
   "timing": "battle",
@@ -686,11 +699,12 @@
   "fighter": "greninja",
   "signature": true,
   "text": "+60. +60 more if Greninja has won a battle this game.",
-  "lore": "Its bond with its trainer grows in battle"
+  "lore": "Its bond with its trainer grows in battle",
+  "image": "greninjite"
  },
  {
   "id": "power-of-flight",
-  "name": "Power of Flight",
+  "name": "Palutena's Shield",
   "color": "Green",
   "cost": 2,
   "timing": "launch",
@@ -699,7 +713,8 @@
   "fighter": "palutena",
   "signature": true,
   "text": "Play with Palutena's launch: it lands automatically, with no -30 penalty.",
-  "lore": "The goddess grants the gift of flight"
+  "lore": "The goddess grants the gift of flight",
+  "image": "palutena-shield"
  },
  {
   "id": "power-pellet",
@@ -738,7 +753,8 @@
   "fighter": "shulk",
   "signature": true,
   "text": "Choose one: Buster (+120), Shield (can't be defeated this battle), or Speed (+60 and wins ties).",
-  "lore": "The Monado's switchable Arts"
+  "lore": "The Monado's switchable Arts",
+  "image": "monado"
  },
  {
   "id": "magic-paintbrush",
@@ -803,7 +819,8 @@
   "fighter": "cloud",
   "signature": true,
   "text": "+60 for each of your fighters that's been defeated (max +180).",
-  "lore": "The Limit gauge fills as he takes damage"
+  "lore": "The Limit gauge fills as he takes damage",
+  "image": "limit-meter"
  },
  {
   "id": "dragonstone",
@@ -842,7 +859,8 @@
   "fighter": "inkling",
   "signature": true,
   "text": "+50 for each stage on the field with one of your fighters on it (max +150).",
-  "lore": "Whoever covers the most turf wins"
+  "lore": "Whoever covers the most turf wins",
+  "image": "killer-wail"
  },
  {
   "id": "meta-ridley",

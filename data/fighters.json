@@ -430,6 +430,7 @@
   },
   {
     "id": "pokemon-trainer",
+    "image": "pokemon-trainer-team",
     "name": "Pokémon Trainer",
     "class": "Heavy",
     "power": 480,

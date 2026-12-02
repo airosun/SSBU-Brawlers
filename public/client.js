@@ -207,7 +207,25 @@ function stageCard(st, opts = {}) {
 }
 // Images live in /images/fighters, /images/stages and /images/items, named by id (e.g. mario.png).
 // A missing image simply falls back to the text design.
-const imgTag = (folder, id, cls = '') => `<img class="${cls}" src="/images/${folder}/${id}.png" alt="" loading="lazy" onerror="this.closest('[data-hasimg]')?.classList.add('noimg');this.remove()">`;
+const imgTag = (folder, id, cls = '') => `<img class="${cls}" src="/images/${folder}/${imageName(folder, id)}.png" alt="" loading="lazy" onerror="this.closest('[data-hasimg]')?.classList.add('noimg');this.remove()">`;
+// Some images are named differently from the id (an "image" field), and Pyra/Mythra shows
+// whichever of the two Aegis Core picked, for that battle.
+function imageName(folder, id) {
+  if (folder === 'items') return (I(id) || {}).image || id;
+  if (folder === 'fighters') {
+    if (id === 'pyra-mythra') {
+      const b = game && game.battle;
+      if (b) {
+        const p = [0, 1].find(x => b.fighters[x] === 'pyra-mythra');
+        const rec = p === undefined ? null : [...b.played[p]].reverse().find(r => !r.cancelled && (I(r.itemId) || {}).sig === 'aegis-core' && r.choice);
+        return rec ? rec.choice : id;
+      }
+      return ui.aegisArt || id;
+    }
+    return (F(id) || {}).image || id;
+  }
+  return id;
+}
 function token(id, opts = {}) {
   const f = F(id);
   const el = opts.attrs ? 'button' : 'div';
@@ -296,6 +314,7 @@ function playEvent(e) {
     fx(`<div class="fxcard pop"><div class="small muted">${who(e.player)}</div><div class="fxbig" style="color:var(--accent)">DOUBLE STAND!</div><p>${sub}</p></div>`, 1800);
   }
   if (e.type === 'battleStarted') {
+    ui.aegisArt = null;
     const st = S(e.stageId);
     seenFaceUp.add(e.uid);
     if (st.effect === 'doubleKO') {
@@ -313,6 +332,7 @@ function playEvent(e) {
   if (e.type === 'itemPlayed') {
     const it = I(e.itemId);
     const bits = [];
+    if (it.sig === 'aegis-core' && e.choice) ui.aegisArt = e.choice;
     if (e.copyOf) bits.push(`Copies ${esc(I(e.copyOf).name)}!`);
     if (e.cancelledItemIds && e.cancelledItemIds.length) bits.push(`Cancels ${e.cancelledItemIds.map(id => esc(I(id).name)).join(' and ')}!`);
     else if (e.cancelledItemId) bits.push(`Cancels ${esc(I(e.cancelledItemId).name)}!`);

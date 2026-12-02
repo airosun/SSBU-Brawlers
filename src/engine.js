@@ -350,7 +350,7 @@ class Game {
     if (!this.launchable(p).includes(fighterId)) fail("That fighter can't be launched.");
     const slot = this.slot(uid);
     if (slot.occupant && slot.occupant.player === p && slot.occupant.fighterId === fighterId) fail("That fighter is already standing on that stage.");
-    // a signature item played with this launch (Flutter Jump, Arwing, Rocketbarrel, Gyromite, Power of Flight)
+    // a signature item played with this launch (Flutter Jump, Arwing, Rocketbarrel, Gyromite, Palutena's Shield)
     let sig = null;
     if (itemId) {
       const it = IT[itemId];
@@ -379,7 +379,7 @@ class Game {
     this.say(`${this.name(p)} launches ${F[fighterId].name} at ${doubleStand ? `their own ${F[slot.occupant.fighterId].name}'s stage (Double Stand)` : occupied ? `${F[slot.occupant.fighterId].name}'s stage` : 'an empty stage'}.`);
     // miss limit: after too many misses in a row, this launch lands automatically
     if (sig === 'power-of-flight') {
-      this.say('Power of Flight: the launch lands automatically.');
+      this.say("Palutena's Shield: the launch lands automatically.");
       return this.resolveLanding(true, false, null, null, true);
     }
     if (this.players[p].missStreak >= this.s.maxMissStreak) {
@@ -1000,7 +1000,7 @@ class Game {
       if (this.players[p].revive[fighterId]) { delete this.players[p].revive[fighterId]; return ['unused', ' (Meta Ridley: he comes back)']; }
       return ['defeated', ''];
     }
-    if (this.has(p, 'volt-tackle')) return ['defeated', ' (Volt Tackle takes Pichu out too)'];
+    if (this.has(p, 'volt-tackle')) return ['defeated', ' (Magnet takes Pichu out too)'];
     if (this.restsAfter(p)) return ['resting', ' and rests'];
     return ['unused', ''];
   }
